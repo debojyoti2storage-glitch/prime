@@ -1,0 +1,53 @@
+import { expect, test, type Page } from '@playwright/test'
+import { waitForScene } from './helpers'
+
+interface Hooks {
+  time(): string
+  renderInfo(): { calls: number; geometries: number; textures: number }
+}
+const info = (page: Page) => page.evaluate(() => (window as unknown as { __scene: Hooks }).__scene.renderInfo())
+const time = (page: Page) => page.evaluate(() => (window as unknown as { __scene: Hooks }).__scene.time())
+const evening = (page: Page) => page.getByRole('button', { name: 'Evening light' })
+
+test('the evening switch works on the building, and stays on inside a flat', async ({ page }) => {
+  await page.goto('/flat/7C')
+  await waitForScene(page)
+  expect(await time(page)).toBe('day')
+  await expect(evening(page)).toHaveAttribute('aria-pressed', 'false')
+  const box = (await evening(page).boundingBox())!
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+
+  await evening(page).click()
+  await expect(evening(page)).toHaveAttribute('aria-pressed', 'true')
+  await waitForScene(page)
+  expect(await time(page)).toBe('evening')
+  expect((await info(page)).calls).toBeLessThan(150)
+
+  await page.getByRole('link', { name: 'See inside' }).click()
+  await waitForScene(page)
+  expect(await time(page)).toBe('evening')
+  await expect(evening(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('switching day and evening in walk mode uses no extra memory', async ({ page }) => {
+  await page.goto('/flat/7C/walk')
+  await waitForScene(page)
+  const press = async () => {
+    await evening(page).click()
+    await waitForScene(page)
+  }
+  await press()
+  expect((await info(page)).calls).toBeLessThan(150)
+  await press()
+  const before = await info(page)
+  for (let i = 0; i < 4; i++) await press()
+  const after = await info(page)
+  expect(after.geometries).toBe(before.geometries)
+  expect(after.textures).toBe(before.textures)
+})
+
+test('the 2D plan has no evening switch', async ({ page }) => {
+  await page.goto('/flat/7C/plan')
+  await expect(page.getByRole('img', { name: /Floor plan of flat 7C/ })).toBeVisible()
+  await expect(evening(page)).toHaveCount(0)
+})

@@ -1,0 +1,319 @@
+/* Enquiry page, contact and share buttons, and the additions to the flat's detail panel. */
+
+/* ---------- detail panel */
+.flat-details .actions--top .btn {
+  flex: 1 1 auto;
+  padding: 0 10px;
+}
+.page .flat-details .actions--top .btn {
+  flex: 0 0 auto;
+  padding: 0 18px;
+}
+.flat-details__note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+.page .flat-details + .plan-page__sheet {
+  margin-top: 16px;
+}
+.page .flat-details__note {
+  background: #fff;
+}
+.flat-details__note p {
+  margin: 0;
+}
+.similar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.similar .btn {
+  padding: 0 13px;
+}
+.flat-details__ask .btn--primary {
+  flex: 1;
+}
+.flat-details__floor {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.offer {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px solid #ddd9f6;
+  border-radius: 10px;
+  background: #f6f5fe;
+  font-size: 13.5px;
+}
+.offer__label {
+  color: var(--accent);
+  font-weight: 700;
+}
+.offer__terms {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+/* ---------- contact and share */
+/* Browsers do not give buttons the page's font. */
+.contact button,
+.flat-details .actions button {
+  font-family: inherit;
+}
+.contact {
+  margin-top: 8px;
+}
+.contact .btn {
+  width: 100%;
+}
+.contact__off,
+.contact__off:hover {
+  border: 1px dashed #c9c2b4;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: not-allowed;
+}
+.calls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.calls a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.share-result {
+  flex: 1 0 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Always in the page, so that screen readers announce the text that appears in it. */
+.share-result:empty {
+  margin-top: -8px;
+}
+.share-result input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* ---------- enquiry page */
+.enquire h1 {
+  margin: 6px 0 4px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.enquire h1:focus,
+.not-sent h2:focus {
+  outline: none;
+}
+.page-nav {
+  display: flex;
+  gap: 20px;
+}
+.page-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.enquire__sub {
+  margin: 0 0 20px;
+}
+.enquire__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+.enquire__main > p {
+  margin: 0 0 14px;
+}
+.enquire__general {
+  margin-bottom: 20px;
+}
+.enquire__general p {
+  margin: 0 0 10px;
+}
+.enquire__aside {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.enquire__aside h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.chosen li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+.chosen button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.chosen button:hover {
+  color: var(--ink);
+}
+
+.enquiry {
+  padding: 22px;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.enquiry .notice {
+  margin: 0 0 18px;
+}
+.enquiry__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.field {
+  min-width: 0;
+}
+.field--wide {
+  grid-column: 1 / -1;
+}
+.field > label:not(.consent) {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.field > input,
+.field > select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #8f8a7f;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  /* Below 16px an iPhone zooms the page when a field is tapped. */
+  font-size: 16px;
+}
+.field [aria-invalid='true'] {
+  border-color: #b3261e;
+  outline-color: #b3261e;
+}
+.field__error {
+  margin: 5px 0 0;
+  color: #b3261e;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.consent {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.consent input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.enquiry__send {
+  min-width: 200px;
+  min-height: 48px;
+  margin-top: 8px;
+  font: inherit;
+  font-weight: 600;
+}
+.enquiry__send[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: progress;
+}
+.not-sent {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #e3b8b4;
+  border-radius: 10px;
+  background: #fdf5f4;
+  /* Keeps the heading clear of the top edge when focus scrolls to it. */
+  scroll-margin-top: 16px;
+}
+.not-sent h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.not-sent p {
+  margin: 0 0 10px;
+}
+.not-sent .calls {
+  margin: 0 0 6px;
+}
+.not-sent .facts {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .enquire h1 {
+    font-size: 25px;
+  }
+  .enquire__cols,
+  .enquiry__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .enquiry {
+    padding: 16px;
+  }
+  .enquiry__send {
+    width: 100%;
+  }
+}

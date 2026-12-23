@@ -1,0 +1,43 @@
+{
+  "name": "Shyam Residency Prime",
+  "block": "Block 2B",
+  "site": { "url": "https://debojyoti2storage-glitch.github.io/prime" },
+  "developer": { "name": "Mindplus IT Solutions Private Limited", "cin": "U72200UP2005PTC084442" },
+  "address": {
+    "line": "71/B New Chord Road",
+    "locality": "Shyamnagar",
+    "district": "North 24 Parganas",
+    "state": "West Bengal",
+    "municipality": "Bhatpara Municipality"
+  },
+  "building": {
+    "residentialFloors": 11,
+    "groundFloorUse": "Stilt car parking",
+    "floorToFloor": 3.0,
+    "groundFloorHeight": 3.0,
+    "flatsPerFloor": 8
+  },
+  "orientation": { "roadBearing": 130, "frontRoad": "New Chord Road (20.15 m wide)" },
+  "contacts": { "phones": ["+91 84208 00555", "+91 89814 07652"], "whatsapp": "+91 84208 00555", "email": null },
+  "leads": { "endpoint": null },
+  "offer": {
+    "show": true,
+    "type": "3BHK",
+    "text": "Book a 3 BHK flat and get a 50-inch LED TV and a 1.5 ton AC",
+    "terms": "Terms and conditions apply"
+  },
+  "rera": {
+    "number": null,
+    "validUntil": null,
+    "authority": "West Bengal Real Estate Regulatory Authority (WBRERA)",
+    "website": "https://rera.wb.gov.in"
+  },
+  "pricing": { "show": true, "currency": "INR", "sampleData": false },
+  "placeholders": [
+    "building.floorToFloor",
+    "building.groundFloorHeight",
+    "contacts.email",
+    "leads.endpoint",
+    "rera.number"
+  ]
+}

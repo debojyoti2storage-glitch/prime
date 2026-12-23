@@ -1,0 +1,15 @@
+node_modules
+dist
+test-results
+playwright-report
+screenshots/*.png
+.env*
+dist-site
+
+# Kept on this computer only: owner's papers, review pictures and working notes
+/inputs/
+/screenshots/
+/CLAUDE.md
+/PLACEHOLDERS.md
+/PROGRESS.md
+/.claude/

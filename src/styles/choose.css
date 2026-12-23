@@ -1,0 +1,275 @@
+/* ---------- filters: shared fields */
+.filter-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 10px;
+  align-items: end;
+}
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.filter-field__label {
+  white-space: nowrap;
+}
+.filter-field select,
+.filter-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  /* 16px: smaller text makes iPhones zoom in on the field. */
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.filter-field select:hover,
+.filter-field input:hover {
+  border-color: #c9c2b4;
+}
+.filter-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.filter-fields__clear {
+  justify-self: start;
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+}
+
+/* ---------- 3D view: left-hand column under the name */
+.brand--logo {
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+}
+.brand--logo > span,
+.brand--logo > span > span {
+  display: block;
+}
+.choose {
+  position: absolute;
+  z-index: 46;
+  top: 88px;
+  bottom: 112px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  width: 320px;
+  /* The empty part of the column must let the building be turned. */
+  pointer-events: none;
+}
+.choose > * {
+  pointer-events: auto;
+}
+.choose__row {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.choose__row .btn {
+  position: relative;
+}
+.choose .hint,
+.choose .floor-summary {
+  position: static;
+}
+.floor-summary__match {
+  font-weight: 600;
+}
+.filter-panel {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.filter-panel__foot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.filter-panel__foot p {
+  margin: 0;
+  font-weight: 600;
+}
+.floors__btn.is-empty:not(.is-active) {
+  color: #7b7f86;
+  font-weight: 400;
+}
+.flat-tag.is-unmatched:not(.is-selected) {
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+/* ---------- list of flats */
+.list-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.list-title img {
+  flex: none;
+}
+.list-nav {
+  display: flex;
+  gap: 8px;
+}
+.list-filters {
+  margin: 18px 0 8px;
+}
+.list-filters__search {
+  max-width: 420px;
+  margin-bottom: 12px;
+}
+.list-empty {
+  padding: 24px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  text-align: center;
+}
+.list-empty p {
+  margin: 0 0 12px;
+}
+.flats .flats__save {
+  width: 52px;
+  padding: 0 0 0 6px;
+}
+/* 88 ringed hearts under each other are too busy; the heart alone is enough here. */
+.flats .save {
+  border-color: transparent;
+  background: none;
+}
+.flats .save:hover {
+  border-color: var(--line);
+}
+
+@media (min-width: 701px) {
+  .list-filters .filter-fields {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .list-filters .filter-field {
+    flex: 0 1 150px;
+  }
+  .list-filters .list-filters__search {
+    flex: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .brand--logo {
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 4px 9px 4px 8px;
+  }
+  .brand--logo img {
+    width: 29px;
+    height: auto;
+  }
+  .choose {
+    top: calc(68px + env(safe-area-inset-top));
+    right: 12px;
+    bottom: calc(160px + env(safe-area-inset-bottom));
+    width: auto;
+  }
+  .has-panel .choose {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .choose .floor-summary {
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+  .list-filters__search {
+    max-width: none;
+    margin-bottom: 8px;
+  }
+  .list-filters__fold > summary {
+    list-style: none;
+  }
+  .list-filters__fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .list-filters__fold[open] > summary {
+    margin-bottom: 12px;
+  }
+  .flats .flats__save {
+    width: 46px;
+    padding: 0 0 0 2px;
+  }
+  .flats th,
+  .flats td {
+    padding: 0 6px;
+  }
+  /* "₹ 37.5 lakh" stays on one line; "Price on request" may take two. */
+  .flats .flats__price {
+    min-width: 84px;
+    white-space: normal;
+  }
+}
+
+/* Many phones are 360px wide: the logo, the name and both buttons still share one line. */
+@media (max-width: 389px) {
+  .brand--logo {
+    gap: 5px;
+    padding: 4px 6px;
+  }
+  .brand--logo img {
+    width: 24px;
+  }
+  .brand--logo .brand__name {
+    font-size: 14px;
+  }
+  .topbar__nav .btn {
+    padding: 0 9px;
+  }
+}
+
+/* ---------- day or evening */
+.time-switch--compact {
+  width: 44px;
+  padding: 0;
+}
+.time-switch[aria-pressed='true'],
+.time-switch[aria-pressed='true']:hover {
+  border-color: #28345c;
+  background: #28345c;
+  color: #ffe2ad;
+}
