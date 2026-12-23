@@ -44,7 +44,8 @@ function DollhouseCamera({ unit }: { unit: Unit }) {
     const across = (upright ? box.d : box.w) + 1.2
     const deep = (upright ? box.w : box.d) + 1.2
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-    const usable = narrow ? 0.62 : 0.84
+    // Room for the buttons above.
+    const usable = narrow ? 0.62 : 0.74
     const dist = Math.max(across / 2 / (tan * (size.width / size.height)) / (narrow ? 1 : 0.8), deep / 2 / tan / usable) + 1.5
     const dir = new THREE.Vector3(0, 1, narrow ? 0.34 : 0.5).setLength(dist)
     if (upright) dir.set(dir.z, dir.y, 0)
@@ -53,7 +54,7 @@ function DollhouseCamera({ unit }: { unit: Unit }) {
     c.maxPolarAngle = 1.25
     c.setBoundary(new THREE.Box3(new THREE.Vector3(box.cx - 6, y, box.cz - 6), new THREE.Vector3(box.cx + 6, y + 2, box.cz + 6)))
     void c.setLookAt(box.cx + dir.x, y + dir.y, box.cz + dir.z, box.cx, y, box.cz, false)
-    void c.setFocalOffset(0, narrow ? 0 : 0.35, 0, false)
+    void c.setFocalOffset(0, narrow ? -1.3 : -0.7, 0, false)
     invalidate()
   }, [unit, box, camera, narrow, size, invalidate])
   return <CameraControls ref={ref} makeDefault smoothTime={prefersReducedMotion() ? 0 : 0.25} draggingSmoothTime={0.1} dollyToCursor />
@@ -133,8 +134,8 @@ function Sun({ unit, walking }: { unit: Unit; walking: boolean }) {
     <directionalLight
       ref={ref}
       position={[x + from[0], y + from[1], z + from[2]]}
-      color={look.sun}
-      intensity={walking ? 2.3 : 2.1}
+      color={walking ? '#ffe6c4' : look.sun}
+      intensity={walking ? 2.9 : 2.1}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={left}
@@ -266,7 +267,7 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
         {evening ? (
           <hemisphereLight args={[look.skyLight, look.groundLight, look.ambient]} />
         ) : (
-          <hemisphereLight args={['#ffffff', '#efe8dc', (walking ? 1.15 : 0.9) * (lite ? 2.3 : 1.1)]} />
+          <hemisphereLight args={['#ffffff', '#efe8dc', (walking ? 1.4 : 0.9) * (lite ? 2.1 : 1.1)]} />
         )}
         {evening ? <EveningFrame /> : <Sun unit={unit} walking={walking} />}
         <Interior unit={unit} open={!walking} lite={lite} groupRef={interior} />
@@ -274,10 +275,11 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
           <>
             {/* Drawn after the flat, so what the walls hide costs nothing. */}
             <group renderOrder={1}>
-              <Surroundings />
+              <Surroundings lite={lite} />
               <Building
                 key={unit.id}
                 lite={lite}
+                painted
                 focusFloor={null}
                 selectedId={null}
                 hoveredId={null}

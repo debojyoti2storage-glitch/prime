@@ -4,7 +4,7 @@ import type { Unit } from '../data/schema'
 import { formatRoomSize } from '../lib/format'
 import { inverseTransformPoint, roomRect, transformPoint, transformRect, type Rect, type Vec2 } from '../lib/geometry'
 import { CEILING, wallParts } from '../lib/interior'
-import { furnitureParts } from '../lib/furniture'
+import { furnitureParts, shownFurniture } from '../lib/furniture'
 import { useWalk } from '../state/walk'
 
 // Centimetres, so that text sizes stay sensible numbers.
@@ -13,9 +13,9 @@ const box = (r: Rect) => ({ x: r.minX * S, y: r.minZ * S, width: (r.maxX - r.min
 
 /**
  * 2D plan drawn from the same data as the 3D view, turned the way the flat sits in the building.
- * With `onPick` it is a small map: it shows where the visitor stands and takes taps.
+ * `furnished` draws the example furniture. With `onPick` it is a small map: it shows where the visitor stands and takes taps.
  */
-export function FlatPlan({ unit, onPick }: { unit: Unit; onPick?: (p: Vec2) => void }) {
+export function FlatPlan({ unit, furnished = true, onPick }: { unit: Unit; furnished?: boolean; onPick?: (p: Vec2) => void }) {
   const type = getType(unit.type)
   const slot = getSlot(unit.position)
   const mini = !!onPick
@@ -58,14 +58,16 @@ export function FlatPlan({ unit, onPick }: { unit: Unit; onPick?: (p: Vec2) => v
       sliding: type.doors.filter((d) => !d.hinge).map((d) => place({ ...d, x: d.x - (d.w ? 0 : 0.03), z: d.z - (d.d ? 0 : 0.03), w: d.w || 0.06, d: d.d || 0.06 })),
       cupboards: type.recesses.map(place),
       rooms: type.rooms.map((r) => ({ room: r, rect: place(r) })),
-      furniture: type.furniture
+      furniture: shownFurniture(type, furnished)
         .filter((f) => f.kind !== 'rug' && f.kind !== 'picture')
-        .flatMap(furnitureParts)
+        .flatMap((f) => furnitureParts(f, furnished))
+        // Leaves and small things on tables would only blur the drawing.
+        .filter((p) => !p.fine && p.shape !== 'blade')
         .sort((a, b) => a.y1 - b.y1)
         .map((p) => ({ rect: place(p), round: p.shape === 'cylinder' || p.shape === 'ball' })),
       doors,
     }
-  }, [type, slot])
+  }, [type, slot, furnished])
 
   const { view } = drawing
   const pick = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -80,7 +82,7 @@ export function FlatPlan({ unit, onPick }: { unit: Unit; onPick?: (p: Vec2) => v
       className={`plan${mini ? ' plan--mini' : ''}`}
       viewBox={`${view.minX * S} ${view.minZ * S} ${(view.maxX - view.minX) * S} ${(view.maxZ - view.minZ) * S}`}
       role="img"
-      aria-label={mini ? `Map of flat ${unit.id}: tap a spot to walk there` : `Floor plan of flat ${unit.id}, ${type.label}`}
+      aria-label={mini ? `Map of flat ${unit.id}: tap a spot to walk there` : `Floor plan of flat ${unit.id}, ${type.label}${furnished ? '' : ', unfurnished'}`}
       onClick={onPick ? pick : undefined}
     >
       {drawing.rooms.map(({ room, rect }) => (
@@ -95,7 +97,7 @@ export function FlatPlan({ unit, onPick }: { unit: Unit; onPick?: (p: Vec2) => v
         )
       })}
       {drawing.cupboards.map((r, i) => (
-        <rect key={i} {...box(r)} className="plan__cupboard" />
+        <rect key={i} {...box(r)} className={furnished ? 'plan__cupboard' : 'plan__niche'} />
       ))}
       {drawing.walls.map((r, i) => (
         <rect key={i} {...box(r)} className="plan__wall" />

@@ -145,6 +145,44 @@ h2 {
   color: var(--ink-2);
 }
 
+.loading__note {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  font-weight: 600;
+}
+.poster ~ .loading {
+  position: absolute;
+  inset: 0;
+  align-items: end;
+  height: auto;
+  padding-bottom: 32%;
+}
+.poster {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+.poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster ~ .loading {
+  z-index: 2;
+}
+.poster.is-leaving {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .poster.is-leaving {
+    transition: none;
+  }
+}
 .loading__failed {
   max-width: 340px;
   padding: 0 20px;
@@ -286,6 +324,29 @@ h2 {
   left: 12px;
   bottom: 64px;
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.legend__toggle {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.legend__toggle[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+.legend__key {
+  display: flex;
   gap: 12px;
   margin: 0;
   padding: 8px 12px;
@@ -293,8 +354,6 @@ h2 {
   border-radius: 999px;
   background: var(--card);
   box-shadow: var(--shadow);
-  font-size: 13px;
-  font-weight: 600;
 }
 .legend__item {
   display: flex;
@@ -612,9 +671,12 @@ h2 {
   }
   .legend {
     bottom: calc(118px + env(safe-area-inset-bottom));
-    padding: 6px 12px;
-    gap: 10px;
+    right: 12px;
     font-size: 12px;
+  }
+  .legend__key {
+    gap: 10px;
+    padding: 6px 12px;
   }
   .hint,
   .floor-summary {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HOUSES, PONDS, RAILWAY, RIVER, SHEDS } from '../src/three/neighbourhood'
 import { PLATE_L } from '../src/three/layout'
 import { PAVING, ROAD, SIDE_ROAD, TREES, corners, insidePolygon, offSideRoad } from '../src/three/site'
+import { houseStyle, townGeometry } from '../src/three/streetTown'
 
 describe('neighbourhood, from the satellite map', () => {
   it('has the railway across the road, about 60 m from flats D and E', () => {
@@ -38,5 +39,12 @@ describe('neighbourhood, from the satellite map', () => {
       for (const p of [...PONDS, RIVER]) expect(insidePolygon(t, p), where).toBe(false)
       for (const h of near) if (Math.hypot(h.cx - t.x, h.cz - t.z) < 12) expect(insidePolygon(t, corners(h)), where).toBe(false)
     }
+  })
+
+  it('draws houses with varied roofs inside the triangle budget', () => {
+    expect(new Set(HOUSES.map((_, i) => houseStyle(i).roof)).size).toBeGreaterThan(1)
+    expect(new Set(HOUSES.map((_, i) => houseStyle(i).wall)).size).toBeGreaterThan(5)
+    expect(townGeometry(false).index!.count / 3).toBeLessThan(42000)
+    expect(townGeometry(true).index!.count / 3).toBeLessThan(18000)
   })
 })

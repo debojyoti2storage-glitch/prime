@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { floors, getUnit, project, typeLabel, units } from '../data'
 import { formatSqft, STATUS_ICON, STATUS_LABEL } from '../lib/format'
@@ -11,6 +11,7 @@ import type { SceneMode } from '../three/Scene'
 import { FilterPanel } from '../ui/FilterPanel'
 import { FlatDetails } from '../ui/FlatDetails'
 import { LegalNote } from '../ui/LegalNote'
+import { Poster } from '../ui/Poster'
 import { SceneBoundary } from '../ui/SceneBoundary'
 import { StatusBadge } from '../ui/StatusBadge'
 import { FlatFallbackPage } from './FlatFallbackPage'
@@ -24,6 +25,11 @@ export function ExplorePage() {
   const phone = usePhone()
   const filters = useFilters((s) => s.filters)
   const matches = useMemo(() => matchingIds(filters), [filters])
+  const [cover, setCover] = useState<'on' | 'leaving' | 'off'>('on')
+  const onReady = useCallback(() => {
+    setCover('leaving')
+    window.setTimeout(() => setCover('off'), 700)
+  }, [])
 
   const flatId = params.flatId
   const floorParam = params.floor ? Number(params.floor) : null
@@ -46,9 +52,16 @@ export function ExplorePage() {
   return (
     <div className={`explore${unit ? ' has-panel' : ''}`}>
       <div className="explore__canvas">
-        <SceneBoundary><Suspense fallback={<div className="loading">Loading 3D view…</div>}>
-          <Scene mode={mode} matches={matches} onSelectFlat={(id) => navigate(`/flat/${id}`)} />
-        </Suspense></SceneBoundary>
+        <SceneBoundary><Suspense fallback={null}>
+          <Scene onReady={onReady} mode={mode} matches={matches} onSelectFlat={(id) => navigate(`/flat/${id}`)} />
+        </Suspense>
+          {cover !== 'off' && <Poster leaving={cover === 'leaving'} />}
+          {cover === 'on' && (
+            <div className="loading">
+              <span className="loading__note">Loading 3D view…</span>
+            </div>
+          )}
+        </SceneBoundary>
       </div>
 
       <header className="topbar">
@@ -90,7 +103,7 @@ export function ExplorePage() {
 
       <FloorPicker active={activeFloor} phone={phone} matches={matches} />
 
-      <Legend />
+      <Legend optional={mode.kind === 'building' && !matches} />
       <HoverCard />
 
       {unit && (
@@ -170,9 +183,25 @@ function FloorSummary({ floor, matches }: { floor: number; matches: Set<string> 
   )
 }
 
-function Legend() {
+/** Key to the colours. The whole building shows its real paint until the visitor asks for availability. */
+function Legend({ optional }: { optional: boolean }) {
+  const on = useUi((s) => s.showStatus)
+  const setOn = useUi((s) => s.setShowStatus)
   return (
-    <ul className="legend" aria-label="Status colours">
+    <div className="legend">
+      {optional && (
+        <button type="button" className="legend__toggle" aria-pressed={on} onClick={() => setOn(!on)}>
+          Show available flats
+        </button>
+      )}
+      {(on || !optional) && <StatusKey />}
+    </div>
+  )
+}
+
+function StatusKey() {
+  return (
+    <ul className="legend__key" aria-label="Status colours">
       {(['available', 'on-hold', 'sold'] as const).map((s) => (
         <li key={s} className={`legend__item status-${s}`}>
           <span className="legend__swatch" aria-hidden="true">

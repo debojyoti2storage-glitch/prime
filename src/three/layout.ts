@@ -5,6 +5,7 @@
  * the site plan puts the lifts to the left of the stairs when seen from the road.
  */
 import { floorPlate, getSlot, getType, project, units } from '../data'
+import type { UnitType } from '../data/schema'
 import { floorElevation, roomRect, slotFootprint, transformPoint, transformRect, type Rect } from '../lib/geometry'
 import { fillRects, railingParts, shell } from '../lib/interior'
 
@@ -51,7 +52,7 @@ export function rectToWorld(r: Rect): WorldBox {
  * side (part 2). A guess until the developer gives a drawing; only the building view uses it.
  */
 const PART_LINE = 5.9
-function clipToPart(r: Rect, part: 1 | 2): Rect | null {
+export function clipToPart(r: Rect, part: 1 | 2): Rect | null {
   const out = part === 1 ? { ...r, maxX: Math.min(r.maxX, PART_LINE) } : { ...r, minX: Math.max(r.minX, PART_LINE) }
   return out.maxX - out.minX > 1e-6 ? out : null
 }
@@ -71,10 +72,10 @@ export const unitBoxes: WorldBox[] = units.map((u) => {
   return rectToWorld(transformRect(slot, whole))
 })
 
-type PlanPart = { x: number; z: number; w: number; d: number }
+export type PlanPart = { x: number; z: number; w: number; d: number }
 const SHADE = 0.45 // depth of the sunshades; dashed on the drawing, depth read by eye
-const WINDOW_HEAD = 2.25 // assumed: the drawing gives only window sizes
-const PROUD = 0.05
+export const WINDOW_HEAD = 2.25 // assumed: the drawing gives only window sizes
+export const PROUD = 0.05
 
 export interface FacadeBox {
   unitId: string
@@ -84,11 +85,17 @@ export interface FacadeBox {
   height: number
   /** How far the top leans sideways, for the slanted railing bars. */
   lean?: { x: number; z: number }
+  /** The way the wall behind it faces, in the world. */
+  out?: { x: number; z: number }
+  /** A sunshade, with a sloping top. */
+  hood?: boolean
 }
+type Faces = '-x' | '+x' | '-z' | '+z'
+const OUT: Record<Faces, { x: number; z: number }> = { '-x': { x: -1, z: 0 }, '+x': { x: 1, z: 0 }, '-z': { x: 0, z: -1 }, '+z': { x: 0, z: 1 } }
 type FlatFacade = Omit<FacadeBox, 'unitId' | 'floor'>
 
-/** Shelf standing out from the wall above an opening. */
-function shadeOver(o: PlanPart & { faces: '-x' | '+x' | '-z' | '+z' }): PlanPart {
+/** Hood standing out from the wall above an opening. */
+function shadeOver(o: PlanPart & { faces: Faces }): PlanPart {
   const side = 0.1
   switch (o.faces) {
     case '-x':
@@ -114,11 +121,15 @@ const slotParts = new Map(
     // The balcony is left open: everything else, with cupboard bays and ducts, is solid.
     const solid = fillRects(shell(type), [...balconyRooms, ...type.balconies, ...type.ducts.map((d) => d.inner)].map(roomRect))
     const balconyDoors = type.doors.filter((d) => d.connects.includes(balconyRooms[0]?.id ?? ''))
-    const glass: FlatFacade[] = [
-      ...type.windows.map((w) => ({ box: proud(w), bottom: WINDOW_HEAD - w.height, height: w.height })),
-      ...balconyDoors.map((d) => ({ box: proud(d), bottom: 0, height: d.height })),
-    ]
     const zero = transformPoint(slot, { x: 0, z: 0 })
+    const out = (faces: Faces) => {
+      const p = transformPoint(slot, OUT[faces])
+      return { x: p.x - zero.x, z: p.z - zero.z }
+    }
+    const glass: FlatFacade[] = [
+      ...type.windows.map((w) => ({ box: proud(w), bottom: WINDOW_HEAD - w.height, height: w.height, out: out(w.faces) })),
+      ...balconyDoors.map((d) => ({ box: proud(d), bottom: 0, height: d.height, out: out(type.balconies[0]!.faces) })),
+    ]
     const railing: FlatFacade[] = railingParts(type).map((p) => {
       const top = p.lean && transformPoint(slot, p.lean)
       return { box: place(p), bottom: p.y0, height: p.y1 - p.y0, lean: top && { x: top.x - zero.x, z: top.z - zero.z } }
@@ -127,9 +138,9 @@ const slotParts = new Map(
       // Windows into the shafts and the balcony have none on the drawing.
       ...type.windows
         .filter((w) => !w.id.endsWith('-shaft') && !w.id.endsWith('-verandah'))
-        .map((w) => ({ box: place(shadeOver(w)), bottom: WINDOW_HEAD + 0.03, height: 0.09 })),
+        .map((w) => ({ box: place(shadeOver(w)), bottom: WINDOW_HEAD + 0.03, height: 0.27, out: out(w.faces), hood: true })),
       ...type.balconies.flatMap((b) => [
-        { box: place(shadeOver(b)), bottom: FLOOR_H - SLAB - 0.1, height: 0.1 },
+        { box: place(shadeOver(b)), bottom: FLOOR_H - SLAB - 0.26, height: 0.26, out: out(b.faces), hood: true },
         { box: place(b), bottom: 2.5, height: FLOOR_H - SLAB - 2.5 },
         { box: place(b), bottom: 0, height: 0.1 },
       ]),
@@ -176,19 +187,23 @@ const onEveryFlat = (kind: 'glass' | 'railing' | 'shades'): FacadeBox[] =>
     return mine.map((part) => ({ ...part, unitId: u.id, floor: u.floor }))
   })
 
+/** Draws extra parts in a flat type's own coordinates and repeats them on every flat of that type. */
+export function repeatOnFlats<T extends object>(build: (type: UnitType) => (PlanPart & { bottom: number; height: number } & T)[]): (FacadeBox & T)[] {
+  const perSlot = new Map(
+    floorPlate.slots.map((slot) => [
+      slot.id,
+      build(getType(slot.type)).map(({ x, z, w, d, ...rest }) => ({ ...rest, box: rectToWorld(transformRect(slot, roomRect({ x, z, w, d }))) })),
+    ]),
+  )
+  return units.flatMap((u, i) =>
+    perSlot
+      .get(u.position)!
+      .filter(({ box }) => !u.part || nearerHalf(i, box) === i)
+      .map((part) => ({ ...part, unitId: u.id, floor: u.floor }) as unknown as FacadeBox & T),
+  )
+}
+
 export const glassBoxes = onEveryFlat('glass')
-/** A frame behind the edge of each pane, and a bar down the middle of the wider ones. */
-export const windowFrames: FacadeBox[] = glassBoxes.flatMap((g) => {
-  const alongX = g.box.w > g.box.d
-  const wide = Math.max(g.box.w, g.box.d)
-  const sized = (length: number, proud: number) => ({
-    ...g.box,
-    w: alongX ? length : g.box.w + proud,
-    d: alongX ? g.box.d + proud : length,
-  })
-  const edge = { ...g, box: sized(wide + 0.1, -0.02), bottom: Math.max(0, g.bottom - 0.06), height: g.height + 0.12 }
-  return wide < 0.9 ? [edge] : [edge, { ...g, box: sized(0.06, 0.02) }]
-})
 export const railingBoxes = onEveryFlat('railing')
 /** Sunshades over the windows, and the beam and kerb of each balcony. */
 export const shadeBoxes = onEveryFlat('shades')

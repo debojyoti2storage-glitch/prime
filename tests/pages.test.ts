@@ -49,6 +49,15 @@ describe('a page for every address', () => {
     expect(render('/', { open: true })).not.toContain('noindex')
   })
 
+  it('shows a picture of the building before any code has run, in the size the screen needs', () => {
+    const html = render('/', { base: '/prime/' })
+    expect(html).toContain('<source media="(max-width: 700px)" srcset="/prime/poster/phone.webp" />')
+    expect(html).toContain('src="/prime/poster/wide.webp"')
+    expect(html).toContain('fetchpriority="high"')
+    // Rooms are not the building, and the list needs no picture.
+    for (const path of ['/list', '/flat/7A/walk']) expect(render(path), path).not.toContain('/poster/')
+  })
+
   it('shows the name at once, and fetches 3D early only where it is used', () => {
     expect(render('/')).toMatch(/<div id="root">.*Shyam Residency Prime.*Loading 3D view/s)
     expect(render('/')).toContain('<link rel="modulepreload" crossorigin href="/assets/S.js" />')

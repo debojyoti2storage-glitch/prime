@@ -47,13 +47,14 @@ export interface Nav {
 
 const cache = new Map<string, Nav>()
 
-export function navFor(type: UnitType): Nav {
-  const known = cache.get(type.id)
+export function navFor(type: UnitType, furnished = true): Nav {
+  const key = `${type.id}/${furnished}`
+  const known = cache.get(key)
   if (known) return known
   const { footprint: f } = type
   const nav: Nav = {
     rooms: type.rooms,
-    solids: solidRects(type),
+    solids: solidRects(type, furnished),
     minX: f.minX,
     minZ: f.minZ,
     cols: Math.ceil((f.maxX - f.minX) / CELL),
@@ -65,7 +66,7 @@ export function navFor(type: UnitType): Nav {
   nav.open = free
   const from = search(nav, cellOf(nav, startPose(type)))
   nav.open = free.map((_, i) => (from[i]! >= 0 ? 1 : 0))
-  cache.set(type.id, nav)
+  cache.set(key, nav)
   return nav
 }
 
@@ -122,6 +123,13 @@ function nearestOpen(nav: Nav, p: Vec2): number {
   return best
 }
 
+/** `p` itself if a person can stand there, else the nearest free spot. */
+export function standNear(nav: Nav, p: Vec2): Vec2 {
+  if (!hitsSolid(p, nav.solids, PLAYER_RADIUS)) return { x: p.x, z: p.z }
+  const i = nearestOpen(nav, p)
+  return i < 0 ? { x: p.x, z: p.z } : cellCentre(nav, i)
+}
+
 function clearLine(nav: Nav, a: Vec2, b: Vec2): boolean {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.04)
   for (let i = 1; i < n; i++) {
@@ -157,8 +165,8 @@ export function findPath(nav: Nav, a: Vec2, b: Vec2): Vec2[] | null {
 }
 
 /** Best place to see a room from: its far corner, looking across. The verandah looks out instead. */
-export function viewpoint(type: UnitType, roomId: string): Vec2 & { dir: Vec2 } {
-  const nav = navFor(type)
+export function viewpoint(type: UnitType, roomId: string, furnished = true): Vec2 & { dir: Vec2 } {
+  const nav = navFor(type, furnished)
   const room = type.rooms.find((r) => r.id === roomId)!
   const centre = { x: room.x + room.w / 2, z: room.z + room.d / 2 }
   const balcony = room.kind === 'verandah' ? type.balconies[0] : undefined

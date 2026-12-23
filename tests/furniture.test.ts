@@ -61,12 +61,14 @@ describe('furniture', () => {
   })
 
   it.each(types)('$id: the 3D shapes are complete: no missing numbers, and light enough for a phone', (type) => {
-    let triangles = 0
-    for (const [bucket, g] of buildMeshes(interiorParts(type))) {
-      for (const name of ['position', 'normal', 'uv', 'color'])
-        expect((g.getAttribute(name).array as Float32Array).every(Number.isFinite), `${bucket} ${name}`).toBe(true)
-      triangles += g.getAttribute('position').count / 3
+    for (const [lite, most] of [[false, 150_000], [true, 70_000]] as const) {
+      let triangles = 0
+      for (const [bucket, g] of buildMeshes(interiorParts(type), lite)) {
+        for (const name of ['position', 'normal', 'uv', 'color'])
+          expect((g.getAttribute(name).array as Float32Array).every(Number.isFinite), `${bucket} ${name}`).toBe(true)
+        triangles += g.getAttribute('position').count / 3
+      }
+      expect(triangles, lite ? 'lite' : 'full').toBeLessThan(most)
     }
-    expect(triangles).toBeLessThan(90_000)
   })
 })

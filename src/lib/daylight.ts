@@ -5,7 +5,7 @@ export type TimeOfDay = 'day' | 'evening'
 
 /** Where the light comes from: compass bearing and height above the horizon, degrees. */
 const SUN: Record<TimeOfDay, { bearing: number; altitude: number }> = {
-  day: { bearing: 169, altitude: 49 },
+  day: { bearing: 169, altitude: 34 },
   evening: { bearing: 262, altitude: 3 },
 }
 
@@ -24,6 +24,9 @@ export interface Look {
   /** Glow round the sun, and how strong it is. */
   glow: string
   glowStrength: number
+  /** Colour of the clouds, and how much of the sky they cover, 0 to 1. */
+  clouds: string
+  cover: number
   skyLight: string
   groundLight: string
   ambient: number
@@ -35,18 +38,23 @@ export interface Look {
   lamps: number
   /** How much of the light outside reaches a room, compared with the day. */
   indoors: number
+  /** For the full quality picture: brightness, and glow round bright spots. */
+  exposure: number
+  bloom: number
 }
 
 export const LOOKS: Record<TimeOfDay, Look> = {
   day: {
-    zenith: '#6fa6dc', horizon: '#dfe9f1', glow: '#fff3da', glowStrength: 0.3,
-    skyLight: '#f4f8ff', groundLight: '#cfc6b6', ambient: 1.3,
-    sun: '#fff1dc', sunlight: 2.7, shadows: true, lamps: 0, indoors: 1,
+    zenith: '#4f8fd0', horizon: '#dfeaf4', glow: '#fff3da', glowStrength: 0.35, clouds: '#ffffff', cover: 0.58,
+    skyLight: '#c3d8f7', groundLight: '#c9bda9', ambient: 1.15,
+    sun: '#ffdfb4', sunlight: 4, shadows: true, lamps: 0, indoors: 1,
+    exposure: 0.8, bloom: 0.18,
   },
   evening: {
-    zenith: '#33497a', horizon: '#b3a3a8', glow: '#ffb27c', glowStrength: 0.85,
+    zenith: '#33497a', horizon: '#b3a3a8', glow: '#ffb27c', glowStrength: 0.85, clouds: '#d99a8c', cover: 0.45,
     skyLight: '#b9bfd0', groundLight: '#6d6560', ambient: 1.45,
     sun: '#ffb68a', sunlight: 0.7, shadows: false, lamps: 1, indoors: 0.3,
+    exposure: 0.95, bloom: 0.5,
   },
 }
 

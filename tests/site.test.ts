@@ -3,7 +3,10 @@ import { PLATE_L, PLATE_W } from '../src/three/layout'
 import {
   BLOCKS, DRIVES, GATE, GATE_LEAVES, LAWN, PALMS, PAVING, PILLAR, ROAD, SIDE_ROAD, TREES, WALLS, WALL_Z, blockVolumes, corners, insidePolygon, offSideRoad,
 } from '../src/three/site'
+import { blockFaces, blocksGeometry, spans } from '../src/three/streetBlocks'
+import { FOOTPATHS, LAMPS, POLES, TRAFFIC } from '../src/three/streetLayout'
 
+const triangleCount = (g: { index: { count: number } | null }) => g.index!.count / 3
 const block = (n: number) => BLOCKS.find((b) => b.number === n)!
 
 describe('site around Block 2B', () => {
@@ -85,5 +88,71 @@ describe('site around Block 2B', () => {
     expect(end).toBeGreaterThan(ROAD.z - ROAD.width / 2)
     expect(end).toBeLessThan(ROAD.z)
     for (const c of blockVolumes(block(1)).flatMap(corners)) expect(offSideRoad(c)).toBeGreaterThan(SIDE_ROAD.width / 2)
+  })
+})
+
+describe('street in front of the block', () => {
+  it('stands lamps and poles beside the road, clear of the gate and of Uttarpara Road', () => {
+    for (const p of [...LAMPS, ...POLES]) {
+      const where = `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`
+      expect(Math.abs(p.z - ROAD.z), where).toBeGreaterThan(ROAD.width / 2)
+      expect(Math.abs(p.z - WALL_Z), where).toBeGreaterThan(0.5)
+      expect(Math.abs(p.x - GATE.x), where).toBeGreaterThan(GATE.width / 2)
+      if (p.z < ROAD.z) expect(offSideRoad(p), where).toBeGreaterThan(SIDE_ROAD.width / 2)
+    }
+  })
+
+  it('leaves the footpath open at the gate, the shop drive and Uttarpara Road', () => {
+    const covered = (x: number) => FOOTPATHS.some((f) => Math.abs(x - f.x) < f.w / 2)
+    expect(covered(GATE.x)).toBe(false)
+    expect(covered(-85.5)).toBe(false)
+    expect(covered(SIDE_ROAD.x + 18)).toBe(false)
+    expect(covered(0)).toBe(true)
+    for (const f of FOOTPATHS) {
+      expect(f.z - f.d / 2).toBeGreaterThanOrEqual(WALL_Z)
+      expect(f.z + f.d / 2).toBeLessThanOrEqual(ROAD.z - ROAD.width / 2)
+    }
+  })
+
+  it('has sparse traffic that keeps left and does not touch', () => {
+    const all = TRAFFIC
+    expect(all.filter((v) => v.kind === 'bus')).toHaveLength(1)
+    expect(all.length).toBeGreaterThan(5)
+    expect(all.length).toBeLessThan(16)
+    all.forEach((v, i) => {
+      if (v.parked) return
+      expect(Math.abs(v.z - ROAD.z)).toBeLessThan(ROAD.width / 2 - 1)
+      // Facing +x, the left-hand lane is the one by the wall.
+      expect(Math.sign(v.z - ROAD.z)).toBe(-v.heading)
+      for (const w of all.slice(i + 1)) expect(Math.abs(v.x - w.x) > (v.length + w.length) / 2 + 1 || Math.abs(v.z - w.z) > 2.2).toBe(true)
+    })
+  })
+})
+
+describe('faces of the other blocks', () => {
+  it('leaves out the parts of a wall that are inside another part of the block', () => {
+    expect(spans(0, 10, [])).toEqual([[0, 10]])
+    expect(spans(0, 10, [[3, 5]])).toEqual([[0, 3], [5, 10]])
+    expect(spans(0, 10, [[-2, 4], [3, 6], [9, 12]])).toEqual([[6, 9]])
+    expect(spans(0, 10, [[-1, 11]])).toEqual([])
+  })
+
+  it('gives every storey of every block windows, and Block 2 its shop fronts', () => {
+    for (const b of BLOCKS) {
+      const faces = blockFaces(b)
+      expect(faces.length).toBeGreaterThan(5)
+      expect(faces.flatMap((f) => f.bays).filter((x) => x.kind === 'window').length).toBeGreaterThan(8)
+      expect(faces.flatMap((f) => f.bays).some((x) => x.kind === 'balcony')).toBe(true)
+      for (const f of faces)
+        for (const bay of f.bays) {
+          expect(bay.from).toBeGreaterThan(f.from)
+          expect(bay.to).toBeLessThan(f.to)
+        }
+    }
+  })
+
+  it('stays within the triangle budget', () => {
+    expect(triangleCount(blocksGeometry(false))).toBeLessThan(60000)
+    expect(triangleCount(blocksGeometry(true))).toBeLessThan(26000)
   })
 })

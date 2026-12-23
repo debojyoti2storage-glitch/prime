@@ -106,11 +106,14 @@ export const WALL_HEIGHT = 2.2
 export const GATE = { x: at(991, 0).x, width: (1035 - 948) / 8 }
 export const PILLAR = { w: 2, d: 1.6, h: 5 }
 
+/** Where the wall along the road stops, past the plot of Block 7. */
+export const PLOT_WALL_END = at(1700, 0).x
+
 export const WALLS: { cx: number; cz: number; w: number; d: number; alongRoad: boolean }[] = (() => {
   const right = GATE.x + GATE.width / 2 + PILLAR.w
   const left = GATE.x - GATE.width / 2 - PILLAR.w
   // The street photo shows the wall running on past our building, in front of the plot of Block 7.
-  const end = at(1700, 0).x
+  const end = PLOT_WALL_END
   const side = at(1275, 0).x
   const back = at(0, 540).z
   return [
@@ -172,17 +175,20 @@ export const DRIVES: Point[][] = [
 
 /** Palms inside our wall, two by the gate pillar and a group further on, as in the street photo. */
 export const PALMS: (Point & { h: number })[] = (
-  [[-9, 6.6], [-5.6, 5.4], [1.8, 5.6], [4.4, 6.4], [7.2, 5.8]] as const
+  [[-9, 9.2], [-5.6, 7], [1.8, 7.8], [4.4, 9.6], [7.2, 8.2]] as const
 ).map(([x, h]) => ({ x, z: WALL_Z - 1.1, h }))
 
-/** Trees: where the satellite map shows green, though not each one. */
-export const TREES: (Point & { s: number })[] = (() => {
+/** Trees where the satellite map shows green, though not each one, and thicker woods and roadside rows in the distance. */
+const planted = (() => {
   const rand = seeded(11)
   const out: (Point & { s: number })[] = []
-  for (const [x, z] of [[-52, -13.5], [-41, -14], [-29, -13.5], [-21, -20], [-24, -28]] as const) out.push({ x, z, s: 0.7 })
+  for (const [x, z] of [[-52, -13.5], [-41, -14], [-29, -13.5], [-21, -20], [-24, -28], [-36, -20], [-47, -17], [-31, -24]] as const) out.push({ x, z, s: 0.7 })
+  // Behind our building, where the map shows large trees.
+  for (const [x, z] of [[-6, -50], [6, -54], [17, -47], [0, -67], [14, -64], [-10, -58], [25, -56], [-3, -80], [10, -78]] as const) out.push({ x, z, s: 0.95 })
   for (const [x, z] of [[-34, 59], [-29, 44], [8, 59], [-13, 60]] as const) out.push({ x, z, s: 0.5 })
   const walls = [...HOUSES, ...SHEDS].map((h) => ({ at: h, reach: Math.hypot(h.w, h.d) / 2 + 3, box: corners({ ...h, w: h.w + 3, d: h.d + 3 }) }))
-  const blocked = (p: Point) =>
+  const tight = [...HOUSES, ...SHEDS].map((h) => ({ at: h, reach: Math.hypot(h.w, h.d) / 2 + 1, box: corners({ ...h, w: h.w + 1.2, d: h.d + 1.2 }) }))
+  const blocked = (p: Point, close = false) =>
     insidePolygon(p, PAVING) ||
     (Math.abs(p.x) < PLATE_W / 2 + 12 && Math.abs(p.z) < PLATE_L / 2 + 12) ||
     Math.abs(p.z - ROAD.z) < ROAD.width / 2 + 5 ||
@@ -191,7 +197,7 @@ export const TREES: (Point & { s: number })[] = (() => {
     (p.x > 0 && p.x < 75 && p.z > -25 && p.z < ROAD.z) ||
     (p.z < ROAD.z && offSideRoad(p) < SIDE_ROAD.width / 2 + 4) ||
     [...PONDS, RIVER].some((w) => insidePolygon(p, w)) ||
-    walls.some((w) => Math.hypot(w.at.cx - p.x, w.at.cz - p.z) < w.reach && insidePolygon(p, w.box))
+    (close ? tight : walls).some((w) => Math.hypot(w.at.cx - p.x, w.at.cz - p.z) < w.reach && insidePolygon(p, w.box))
   const scatter = (count: number, x0: number, z0: number, x1: number, z1: number, size = 1) => {
     for (let i = 0; i < count; i++) {
       const p = { x: x0 + rand() * (x1 - x0), z: z0 + rand() * (z1 - z0) }
@@ -207,8 +213,44 @@ export const TREES: (Point & { s: number })[] = (() => {
   scatter(50, -430, -330, -200, -170, 1.3) // park towards the river
   scatter(30, -340, -90, -130, 80)
   scatter(16, -110, -170, 60, -100)
-  return out
+
+  const woods: (Point & { s: number })[] = []
+  const plant = (x: number, z: number, s: number) => {
+    if (!blocked({ x, z })) woods.push({ x, z, s })
+  }
+  // Clumps, thick in the middle: scattered single trees look like dots from the air.
+  const clumps = (count: number, x0: number, z0: number, x1: number, z1: number, spread: number) => {
+    for (let i = 0; i < count; i++) {
+      const [cx, cz] = [x0 + rand() * (x1 - x0), z0 + rand() * (z1 - z0)]
+      const n = 6 + Math.floor(rand() * 9)
+      for (let k = 0; k < n; k++) {
+        const [a, r] = [rand() * Math.PI * 2, rand() * spread]
+        plant(cx + Math.cos(a) * r * 1.5, cz + Math.sin(a) * r, 0.75 + rand() * 0.75)
+      }
+    }
+  }
+  clumps(16, 78, -80, 330, 14, 13)
+  // The thick green belt round the open plot and behind the complex.
+  clumps(10, 34, -104, 84, -34, 8)
+  clumps(10, 80, -30, 124, 14, 8)
+  clumps(12, 110, -40, 260, 16, 12)
+  clumps(18, 60, -330, 420, -110, 18)
+  clumps(12, -190, -210, 40, -112, 14)
+  clumps(14, -430, -260, -200, -60, 18)
+  clumps(12, 90, 100, 430, 330, 16)
+  clumps(12, -430, 100, -60, 330, 12)
+  // Yard trees in the gaps between the houses, their crowns over the roofs.
+  for (const [count, x0, z0, x1, z1] of [[260, -190, 100, 62, 190], [260, -340, -82, -134, 80], [90, -98, 62, 98, 80]] as const)
+    for (let i = 0; i < count; i++) {
+      const p = { x: x0 + rand() * (x1 - x0), z: z0 + rand() * (z1 - z0) }
+      if (!blocked(p, true)) woods.push({ ...p, s: 0.55 + rand() * 0.45 })
+    }
+  for (let x = -430; x < 430; x += 8 + rand() * 9)
+    if (Math.abs(x) > 100) for (const z of [ROAD.z - 11 - rand() * 3, ROAD.z + 11 + rand() * 3]) if (rand() < 0.72) plant(x, z, 0.7 + rand() * 0.4)
+  return { trees: out, woods }
 })()
+export const TREES = planted.trees
+export const WOODS = planted.woods
 
 /** Distance of a point from the middle of Uttarpara Road. */
 export function offSideRoad(p: Point): number {

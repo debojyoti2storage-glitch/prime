@@ -3,33 +3,20 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { units } from '../data'
 import type { Status } from '../data/schema'
-import { LOOKS, isLit } from '../lib/daylight'
+import { LOOKS } from '../lib/daylight'
 import { prefersReducedMotion } from '../lib/env'
 import { useUi } from '../state/store'
-import { glowing, windowColour } from './lamps'
+import { hoodBoxes, paneBoxes, pipeBoxes, plainPaneBoxes, plainRailingBoxes, plainWallBoxes, trimBoxes, wallBoxes } from './facade'
+import { hoodShape, paneGeometry, paneMaterial, plasterGeometry, plasterMaterial, wallShape, type FacadeDials } from './facadeMaterials'
+import { plasterTexture } from './facadeTextures'
 import { Rooftop } from './Rooftop'
 import { Stilt } from './Stilt'
-import {
-  FLOOR_H,
-  ROOF_LEVEL,
-  SLAB,
-  TOP_FLOOR,
-  coreBoxes,
-  elevation,
-  flatParts,
-  glassBoxes,
-  railingBoxes,
-  shadeBoxes,
-  slabParts,
-  windowFrames,
-  type FacadeBox,
-} from './layout'
+import { ROOF_LEVEL, elevation, railingBoxes, type FacadeBox } from './layout'
 
 /** How far floors above the chosen floor are lifted, metres. */
 export const LIFT = 140
 
 const COLORS = {
-  base: new THREE.Color('#f4f1ea'),
   hover: new THREE.Color('#8f86f2'),
   selected: new THREE.Color('#4b3fd1'),
   muted: new THREE.Color('#e4e1da'),
@@ -56,130 +43,111 @@ export interface BuildingProps {
   onSelect: (id: string) => void
   /** Flat to leave out, because its interior is drawn in its place. */
   hiddenId?: string | null
-  /** Simpler glass, where the sky is not mirrored. */
+  /** Real paint although nothing matches: for walk mode, where the building is only the view outside. */
+  painted?: boolean
+  /** Plainer plaster and glass, and no small things, for weak graphics. */
   lite?: boolean
   /** Shared with the camera rig and test hooks: current lift offset per level. */
   offsetsRef: React.MutableRefObject<Float32Array>
 }
 
-/** A box with its top as a separate material group (1), so the walls (0) can be pushed back a touch. */
-function flatPartGeometry(): THREE.BoxGeometry {
-  const g = new THREE.BoxGeometry(1, 1, 1)
-  g.clearGroups()
-  g.addGroup(0, 12, 0)
-  g.addGroup(12, 6, 1)
-  g.addGroup(18, 18, 0)
-  return g
-}
-
 const tmp = new THREE.Object3D()
 
-function setBox(mesh: THREE.InstancedMesh, i: number, cx: number, cy: number, cz: number, w: number, h: number, d: number, lean?: { x: number; z: number }) {
-  tmp.position.set(cx, cy, cz)
-  tmp.scale.set(w, h, d)
+function setBox(mesh: THREE.InstancedMesh, i: number, f: FacadeBox, y: number, shown: boolean) {
+  const s = shown ? 1 : 0
+  tmp.position.set(f.box.cx, y, f.box.cz)
+  tmp.rotation.y = f.hood && f.out ? Math.atan2(f.out.x, f.out.z) : 0
+  const turned = f.hood && f.out?.x
+  tmp.scale.set((turned ? f.box.d : f.box.w) * s, f.height * s, (turned ? f.box.w : f.box.d) * s)
   tmp.updateMatrix()
-  if (lean) {
+  if (f.lean && shown) {
     // Push the top sideways while the foot stays put.
     const e = tmp.matrix.elements
-    e[4] = lean.x
-    e[6] = lean.z
-    e[12] += lean.x / 2
-    e[14] += lean.z / 2
+    e[4] = f.lean.x
+    e[6] = f.lean.z
+    e[12] += f.lean.x / 2
+    e[14] += f.lean.z / 2
   }
   mesh.setMatrixAt(i, tmp.matrix)
 }
 
-export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId = null, lite = true, onHover, onSelect, offsetsRef }: BuildingProps) {
+/** Shapes, materials and texture of the outside, made by hand and so ours to release. */
+function makeFacade(lite: boolean) {
+  const dials: FacadeDials = { lamps: { value: 0 }, indoors: { value: 1 }, zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } }
+  const texture = plasterTexture()
+  const boxes = {
+    // A hair of overlap closes the seams between the parts of one flat.
+    walls: (lite ? plainWallBoxes : wallBoxes).map((w) => ({ ...w, box: { ...w.box, w: w.box.w + 0.012, d: w.box.d + 0.012 } })),
+    trim: trimBoxes(!lite),
+    panes: lite ? plainPaneBoxes : paneBoxes,
+    rails: lite ? plainRailingBoxes : railingBoxes,
+  }
+  const plaster = plasterMaterial(texture, dials, lite)
+  const made = {
+    // Where the parts of a flat meet, their walls would show through the tops as dotted dark lines.
+    wallPaint: [plasterMaterial(texture, dials, lite, true), plaster],
+    plaster,
+    glass: paneMaterial(texture, dials, lite),
+    wallShape: plasterGeometry(wallShape(), boxes.walls),
+    trimShape: plasterGeometry(new THREE.BoxGeometry(1, 1, 1), boxes.trim),
+    hoodShape: plasterGeometry(hoodShape(), hoodBoxes),
+    paneShape: paneGeometry(boxes.panes),
+    railShape: new THREE.BoxGeometry(1, 1, 1),
+    pipeShape: new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1, true),
+  }
+  const { wallPaint, ...single } = made
+  const release = () => [texture, ...wallPaint, ...Object.values(single)].forEach((x) => x.dispose())
+  return { ...made, boxes, dials, release }
+}
+
+export function Building({ focusFloor, selectedId, hoveredId, matches, painted = false, hiddenId = null, lite = true, onHover, onSelect, offsetsRef }: BuildingProps) {
   const flatsRef = useRef<THREE.InstancedMesh>(null)
-  const slabsRef = useRef<THREE.InstancedMesh>(null)
-  const coresRef = useRef<THREE.InstancedMesh>(null)
-  const roofRef = useRef<THREE.Group>(null)
+  const trimRef = useRef<THREE.InstancedMesh>(null)
+  const hoodsRef = useRef<THREE.InstancedMesh>(null)
   const glassRef = useRef<THREE.InstancedMesh>(null)
-  const framesRef = useRef<THREE.InstancedMesh>(null)
   const railsRef = useRef<THREE.InstancedMesh>(null)
-  const shadesRef = useRef<THREE.InstancedMesh>(null)
-  const box = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
-  const flatPart = useMemo(() => flatPartGeometry(), [])
-  // Handed to the meshes ready-made, so they are ours to release.
-  useEffect(
-    () => () => {
-      box.dispose()
-      flatPart.dispose()
-    },
-    [box, flatPart],
-  )
+  const pipesRef = useRef<THREE.InstancedMesh>(null)
+  const roofRef = useRef<THREE.Group>(null)
+  const facade = useMemo(() => makeFacade(lite), [lite])
+  useEffect(() => facade.release, [facade])
   const reduced = useMemo(() => prefersReducedMotion(), [])
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
-
-  const slabLevels = useMemo(() => Array.from({ length: ROOF_LEVEL }, (_, i) => i + 1), [])
-  const coreFloors = useMemo(() => Array.from({ length: TOP_FLOOR }, (_, i) => i + 1), [])
 
   const layout = useRef({ dirty: true })
   const animating = useRef(false)
 
   const writeMatrices = () => {
     const off = offsetsRef.current
-    const flats = flatsRef.current
-    const slabs = slabsRef.current
-    const cores = coresRef.current
     const roof = roofRef.current
-    const glass = glassRef.current
-    const frames = framesRef.current
-    const rails = railsRef.current
-    const shades = shadesRef.current
-    if (!flats || !slabs || !cores || !roof || !glass || !frames || !rails || !shades) return
+    if (!roof) return
     const hide = (level: number) => (off[level] ?? 0) > LIFT * 0.95
-    flatParts.forEach(({ unit, box: b }, i) => {
-      const u = units[unit]!
-      const h = FLOOR_H - SLAB
-      const y = elevation(u.floor) + h / 2 + (off[u.floor] ?? 0)
-      const s = hide(u.floor) || u.id === hiddenId ? 0 : 1
-      // A hair of overlap closes the seams between the parts of one flat.
-      setBox(flats, i, b.cx, y, b.cz, (b.w + 0.012) * s, h * s, (b.d + 0.012) * s)
-    })
-    flats.instanceMatrix.needsUpdate = true
-    flats.computeBoundingSphere()
-
-    let k = 0
-    for (const level of slabLevels) {
-      const s = hide(level) ? 0 : 1
-      for (const p of slabParts) {
-        setBox(slabs, k++, p.cx, elevation(level) - SLAB / 2 + (off[level] ?? 0), p.cz, p.w * s, SLAB * s, p.d * s)
-      }
-    }
-    slabs.instanceMatrix.needsUpdate = true
-    slabs.computeBoundingSphere()
-
-    k = 0
-    for (const floor of coreFloors) {
-      const s = hide(floor) ? 0 : 1
-      const h = FLOOR_H - SLAB
-      for (const { box: c } of coreBoxes) {
-        setBox(cores, k++, c.cx, elevation(floor) + h / 2 + (off[floor] ?? 0), c.cz, (c.w - 0.03) * s, h * s, (c.d - 0.03) * s)
-      }
-    }
-    cores.instanceMatrix.needsUpdate = true
-    cores.computeBoundingSphere()
-
-    const facade = (mesh: THREE.InstancedMesh, boxes: FacadeBox[]) => {
+    const place = (mesh: THREE.InstancedMesh | null, boxes: FacadeBox[]) => {
+      if (!mesh) return
       boxes.forEach((f, i) => {
-        const s = hide(f.floor) || f.unitId === hiddenId ? 0 : 1
         const y = elevation(f.floor) + f.bottom + f.height / 2 + (off[f.floor] ?? 0)
-        setBox(mesh, i, f.box.cx, y, f.box.cz, f.box.w * s, f.height * s, f.box.d * s, s ? f.lean : undefined)
+        setBox(mesh, i, f, y, !hide(f.floor) && !(hiddenId && f.unitId === hiddenId))
       })
       mesh.instanceMatrix.needsUpdate = true
       mesh.computeBoundingSphere()
     }
-    facade(glass, glassBoxes)
-    facade(frames, windowFrames)
-    facade(rails, railingBoxes)
-    facade(shades, shadeBoxes)
+    place(flatsRef.current, facade.boxes.walls)
+    place(trimRef.current, facade.boxes.trim)
+    place(hoodsRef.current, hoodBoxes)
+    place(glassRef.current, facade.boxes.panes)
+    place(railsRef.current, facade.boxes.rails)
+    place(pipesRef.current, pipeBoxes)
 
     // The roof lifts away with the floors, all in one piece.
     roof.position.y = off[ROOF_LEVEL] ?? 0
     roof.visible = !hide(ROOF_LEVEL)
   }
+
+  // New meshes start empty: the lighter look can switch on during a walk.
+  useLayoutEffect(() => {
+    layout.current.dirty = true
+    invalidate()
+  }, [facade, invalidate])
 
   // Animate floors above the focus floor up and away. The canvas only draws on
   // demand, so the first step after a pause must not use the whole pause as dt.
@@ -211,45 +179,46 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
     }
   })
 
-  // Colours.
+  // Real paint, except where a flat's colour has something to say.
+  const showStatus = useUi((s) => s.showStatus)
   useLayoutEffect(() => {
-    const flats = flatsRef.current
-    if (!flats) return
-    const c = new THREE.Color()
-    flatParts.forEach(({ unit }, i) => {
-      const u = units[unit]!
-      if (u.id === selectedId) c.copy(COLORS.selected)
-      else if (u.id === hoveredId) c.copy(COLORS.hover)
-      else if (matches && !matches.has(u.id)) c.copy(COLORS.muted)
-      else if (focusFloor !== null && u.floor === focusFloor) c.copy(COLORS.strong[u.status])
-      else if (focusFloor !== null) c.copy(COLORS.base)
+    const tint = facade.wallShape.getAttribute('aTint')
+    const colourOf = (u: (typeof units)[number]) => {
+      if (u.id === selectedId) return COLORS.selected
+      if (u.id === hoveredId) return COLORS.hover
+      if (painted) return null
+      if (matches && !matches.has(u.id)) return COLORS.muted
+      if (focusFloor !== null) return u.floor === focusFloor ? COLORS.strong[u.status] : null
       // With filters on, the flats that match stand out in full colour.
-      else if (matches) c.copy(COLORS.strong[u.status])
-      else c.copy(COLORS.tint[u.status])
-      flats.setColorAt(i, c)
+      if (matches) return COLORS.strong[u.status]
+      return showStatus ? COLORS.tint[u.status] : null
+    }
+    const colours = units.map(colourOf)
+    facade.boxes.walls.forEach(({ unit }, i) => {
+      const c = colours[unit]
+      if (c) tint.setXYZW(i, c.r, c.g, c.b, 1)
+      else tint.setXYZW(i, 0, 0, 0, 0)
     })
-    if (flats.instanceColor) flats.instanceColor.needsUpdate = true
+    tint.needsUpdate = true
     invalidate()
-  }, [selectedId, hoveredId, focusFloor, matches, invalidate])
+  }, [facade, selectedId, hoveredId, focusFloor, matches, painted, showStatus, invalidate])
 
-  // Glass by day, lamplight in some windows in the evening.
+  // Rooms behind the glass by day, lamplight in some of them in the evening.
   const time = useUi((s) => s.time)
-  const glow = useMemo(() => ({ value: 0 }), [])
-  const glassLook = useMemo(() => glowing(glow), [glow])
   useLayoutEffect(() => {
-    const glass = glassRef.current
-    if (!glass) return
-    const c = new THREE.Color()
-    glassBoxes.forEach((g, i) => glass.setColorAt(i, c.set(windowColour(i, time === 'evening', isLit(g.unitId, i)))))
-    glass.instanceColor!.needsUpdate = true
-    glow.value = LOOKS[time].lamps * 1.5
+    const look = LOOKS[time]
+    const { lamps, indoors, zenith, horizon } = facade.dials
+    lamps.value = look.lamps
+    indoors.value = look.indoors
+    zenith.value.set(look.zenith)
+    horizon.value.set(look.horizon)
     invalidate()
-  }, [time, glow, invalidate])
+  }, [facade, time, invalidate])
 
   const pick = (e: ThreeEvent<PointerEvent> | ThreeEvent<MouseEvent>) => {
     const i = e.instanceId
     if (i === undefined) return null
-    const part = flatParts[i]
+    const part = facade.boxes.walls[i]
     const u = part && units[part.unit]
     if (!u) return null
     if (focusFloor !== null && u.floor !== focusFloor) return null
@@ -260,7 +229,7 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
     <group>
       <instancedMesh
         ref={flatsRef}
-        args={[flatPart, undefined, flatParts.length]}
+        args={[facade.wallShape, facade.wallPaint, facade.boxes.walls.length]}
         castShadow
         receiveShadow
         onPointerMove={(e) => {
@@ -277,35 +246,18 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
           e.stopPropagation()
           onSelect(u.id)
         }}
-      >
-        {/* Where the parts of a flat meet, their walls would show through the tops as dotted dark lines. */}
-        <meshStandardMaterial attach="material-0" roughness={0.85} metalness={0} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
-        <meshStandardMaterial attach="material-1" roughness={0.85} metalness={0} />
+      />
+      <instancedMesh ref={trimRef} args={[facade.trimShape, facade.plaster, facade.boxes.trim.length]} castShadow={!lite} receiveShadow />
+      <instancedMesh ref={hoodsRef} args={[facade.hoodShape, facade.plaster, hoodBoxes.length]} castShadow receiveShadow />
+      <instancedMesh ref={glassRef} args={[facade.paneShape, facade.glass, facade.boxes.panes.length]} receiveShadow />
+      <instancedMesh ref={railsRef} args={[facade.railShape, undefined, facade.boxes.rails.length]}>
+        <meshStandardMaterial color="#2c2e31" roughness={0.45} metalness={0.4} />
       </instancedMesh>
-
-      <instancedMesh ref={slabsRef} args={[box, undefined, slabParts.length * slabLevels.length]} castShadow receiveShadow>
-        <meshStandardMaterial color="#fbfaf7" roughness={0.7} />
-      </instancedMesh>
-
-      <instancedMesh ref={coresRef} args={[box, undefined, coreBoxes.length * coreFloors.length]} castShadow receiveShadow>
-        <meshStandardMaterial color="#d9d5cd" roughness={0.9} />
-      </instancedMesh>
-
-      <instancedMesh ref={glassRef} args={[box, undefined, glassBoxes.length]}>
-        <meshStandardMaterial key={lite ? 'plain' : 'mirror'} roughness={lite ? 0.25 : 0.06} metalness={lite ? 0.1 : 0.55} {...glassLook} />
-      </instancedMesh>
-
-      <instancedMesh ref={framesRef} args={[box, undefined, windowFrames.length]}>
-        <meshStandardMaterial color="#efece5" roughness={0.6} />
-      </instancedMesh>
-
-      <instancedMesh ref={railsRef} args={[box, undefined, railingBoxes.length]}>
-        <meshStandardMaterial color="#2c2e31" roughness={0.6} />
-      </instancedMesh>
-
-      <instancedMesh ref={shadesRef} args={[box, undefined, shadeBoxes.length]} castShadow receiveShadow>
-        <meshStandardMaterial color="#fbfaf7" roughness={0.75} />
-      </instancedMesh>
+      {!lite && (
+        <instancedMesh ref={pipesRef} args={[facade.pipeShape, undefined, pipeBoxes.length]} receiveShadow>
+          <meshStandardMaterial color="#b9b6b0" roughness={0.6} />
+        </instancedMesh>
+      )}
 
       <group ref={roofRef}>
         <Rooftop lite={lite} />

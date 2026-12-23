@@ -1,0 +1,92 @@
+/* ---------- furnished or unfurnished */
+.furnish {
+  position: absolute;
+  z-index: 41;
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.furnish > * {
+  pointer-events: auto;
+}
+.furnish__switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.furnish__btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.furnish__btn:hover {
+  background: #efece5;
+}
+.furnish__btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.furnish__note {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.inside .plan-page {
+  padding-top: 140px;
+}
+.plan-page .furnish__note {
+  padding: 0 0 8px;
+  background: none;
+  text-align: center;
+  white-space: normal;
+}
+/* An empty recess, where a cupboard can go. */
+.plan__niche {
+  fill: #fbf8f1;
+  stroke: #b9b1a3;
+  stroke-width: 1.5;
+  stroke-dasharray: 10 7;
+}
+
+@media (max-width: 700px) {
+  .furnish {
+    top: calc(124px + env(safe-area-inset-top));
+    width: max-content;
+    max-width: calc(100% - 24px);
+  }
+  .furnish__btn {
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .inside .plan-page {
+    padding-top: 188px;
+  }
+}
+/* A phone on its side has no height to spare: the switch stands beside the other buttons. */
+@media (max-height: 480px) and (min-width: 701px) {
+  .furnish {
+    left: 12px;
+    transform: none;
+    align-items: flex-start;
+  }
+}

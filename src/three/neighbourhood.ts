@@ -27,12 +27,9 @@ export const RIVER: Point[] = [{ x: -330, z: -400 }, { x: -540, z: -285 }, { x: 
 export const PONDS: Point[][] = [
   rect(120, 222, 182, 272), oval(110, 138, 34, 36), oval(17, 172, 26, 24), rect(46, 325, 108, 378), oval(-5, 308, 38, 30), oval(-178, 264, 30, 34),
 ]
-/** Open ground across the road: bare field, fenced green plot, rubble. */
+/** Open ground across the road: bare field and rubble. */
 export const FIELD = rect(-98, 39.5, -39, 66)
-export const GREEN_PLOT = rect(-37, 41, 11, 62)
 export const RUBBLE = rect(13, 39.5, 86, 60)
-/** Meadow beyond the railway, and the green land behind the complex. */
-export const MEADOWS: Point[][] = [rect(12, 120, 228, 296), [{ x: 8, z: -90 }, { x: 34, z: -105 }, { x: 118, z: 8 }, { x: 80, z: 20 }, { x: 24, z: 20 }]]
 
 const DEG = Math.PI / 180
 const NORTH = -34 * DEG

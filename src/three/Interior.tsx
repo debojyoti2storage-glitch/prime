@@ -3,95 +3,81 @@ import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { getSlot, getType } from '../data'
-import type { Unit } from '../data/schema'
+import type { Unit, UnitType } from '../data/schema'
 import { LOOKS } from '../lib/daylight'
-import { contactShadows, cutAt, interiorParts, roomLamps, slabParts } from '../lib/interior'
+import { contactShadows, cutAt, interiorParts, slabParts } from '../lib/interior'
 import { useUi } from '../state/store'
-import { lightRooms, type RoomDials } from './lamps'
+import { castsShadow, isClear, materialFor, mirrorOf } from './interiorMaterials'
 import { elevation, toWorldX, toWorldZ } from './layout'
 import { buildMeshes, buildShadows, type Bucket } from './partGeometry'
-import { TEXTURES } from './textures'
+import { roomLight, type RoomDials } from './roomLight'
 
 /** Height at which the dollhouse is sliced open, metres. */
 export const CUT = 1.4
 
-function materialFor(bucket: Bucket, lite: boolean): THREE.Material {
-  if (lite && bucket !== 'glass' && bucket !== 'glow') {
-    if (bucket === 'mirror') return new THREE.MeshLambertMaterial({ color: '#c5d0d6' })
-    if (bucket === 'plain') return new THREE.MeshLambertMaterial({ vertexColors: true })
-    return new THREE.MeshLambertMaterial({ map: TEXTURES[bucket](), vertexColors: bucket === 'fabric' || bucket === 'grain' })
-  }
-  switch (bucket) {
-    case 'glass':
-      return new THREE.MeshStandardMaterial({ color: '#dbe9ee', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false })
-    case 'glow':
-      return new THREE.MeshStandardMaterial({ color: '#fff1cf', emissive: '#ffd98a', emissiveIntensity: 1.1 })
-    case 'mirror':
-      return new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: 0.06, metalness: 0.9 })
-    case 'plain':
-      return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })
-    case 'fabric':
-      return new THREE.MeshStandardMaterial({ map: TEXTURES.fabric(), vertexColors: true, roughness: 0.95 })
-    case 'grain':
-      return new THREE.MeshStandardMaterial({ map: TEXTURES.grain(), vertexColors: true, roughness: 0.5 })
-    default:
-      return new THREE.MeshStandardMaterial({ map: TEXTURES[bucket](), roughness: bucket === 'marble' ? 0.22 : bucket === 'door' ? 0.45 : 0.4 })
+/** The surfaces of one flat type, made when first needed and kept while the furniture comes and goes. */
+function paintbox(type: UnitType, lite: boolean, dials: RoomDials) {
+  const made = new Map<Bucket, THREE.Material>()
+  const light = roomLight(type, dials)
+  return {
+    get(bucket: Bucket): THREE.Material {
+      let m = made.get(bucket)
+      if (!m) {
+        made.set(bucket, (m = materialFor(bucket, lite)))
+        if (!isClear(bucket)) light.apply(m, mirrorOf(bucket, lite))
+      }
+      return m
+    },
+    dispose() {
+      light.dispose()
+      for (const m of made.values()) {
+        ;(m as THREE.MeshStandardMaterial).map?.dispose()
+        m.dispose()
+      }
+    },
   }
 }
 
-/** One furnished flat at its true place in the building. Each type is built once and mirrored or turned. */
+/** One flat at its true place in the building, furnished or empty. Each type is built once and mirrored or turned. */
 export function Interior({ unit, open, lite, groupRef }: { unit: Unit; open: boolean; lite: boolean; groupRef?: React.Ref<THREE.Group> }) {
   const type = getType(unit.type)
   const slot = getSlot(unit.position)
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
   const time = useUi((s) => s.time)
-  const dials = useMemo<RoomDials>(() => ({ outside: { value: 1 }, lamps: { value: 0 } }), [])
+  const furnished = useUi((s) => s.furnished)
+  const dials = useMemo<RoomDials>(() => ({ outside: { value: 1 }, lamps: { value: 0 }, shaping: { value: 1 } }), [])
 
-  const meshes = useMemo(() => {
-    const parts = open ? [...cutAt(interiorParts(type), CUT), ...slabParts(type)] : interiorParts(type)
-    const lamps = roomLamps(type)
-    return [...buildMeshes(parts)].map(([bucket, geometry]) => {
-      const material = materialFor(bucket, lite)
-      if (bucket !== 'glass' && bucket !== 'glow') lightRooms(material, lamps, dials)
-      return { bucket, geometry, material }
-    })
-  }, [type, open, lite, dials])
-
-  const shade = useMemo(
-    () => ({
-      geometry: buildShadows(contactShadows(type)),
-      material: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    }),
-    [type],
-  )
-  useEffect(
-    () => () => {
-      shade.geometry.dispose()
-      shade.material.dispose()
-    },
-    [shade],
-  )
+  const paint = useMemo(() => paintbox(type, lite, dials), [type, lite, dials])
+  const shadeMaterial = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), [])
+  const shapes = useMemo(() => {
+    const parts = interiorParts(type, furnished)
+    return {
+      shade: buildShadows(contactShadows(type, furnished)),
+      surfaces: [...buildMeshes(open ? [...cutAt(parts, CUT), ...slabParts(type)] : parts, lite)],
+    }
+  }, [type, open, lite, furnished])
 
   useLayoutEffect(() => {
     dials.outside.value = LOOKS[time].indoors
     dials.lamps.value = LOOKS[time].lamps
-    for (const { bucket, material } of meshes) if (bucket === 'glow') (material as THREE.MeshStandardMaterial).emissiveIntensity = time === 'evening' ? 2.2 : 1.1
+    // With the ceiling off, light falls in from above as well.
+    dials.shaping.value = open ? 0.45 : 1
+    ;(paint.get('glow') as THREE.MeshStandardMaterial).emissiveIntensity = time === 'evening' ? 2.4 : 0.9
     invalidate()
-  }, [time, dials, meshes, invalidate])
+  }, [time, open, dials, paint, invalidate])
 
-  // Give the memory back when the visitor leaves the flat.
+  // Give the memory back when the furniture changes or the visitor leaves the flat.
   useEffect(() => {
     gl.shadowMap.needsUpdate = true
     invalidate()
     return () => {
-      for (const { geometry, material } of meshes) {
-        geometry.dispose()
-        ;(material as THREE.MeshStandardMaterial).map?.dispose()
-        material.dispose()
-      }
+      shapes.shade.dispose()
+      for (const [, geometry] of shapes.surfaces) geometry.dispose()
     }
-  }, [meshes, gl, invalidate])
+  }, [shapes, gl, invalidate])
+  useEffect(() => () => paint.dispose(), [paint])
+  useEffect(() => () => shadeMaterial.dispose(), [shadeMaterial])
 
   return (
     <group
@@ -100,16 +86,9 @@ export function Interior({ unit, open, lite, groupRef }: { unit: Unit; open: boo
       rotation-y={(-slot.rotation * Math.PI) / 180}
     >
       <group scale-x={slot.mirrored ? -1 : 1}>
-        <mesh name="shade" geometry={shade.geometry} material={shade.material} />
-        {meshes.map(({ bucket, geometry, material }) => (
-          <mesh
-            key={bucket}
-            name={bucket}
-            geometry={geometry}
-            material={material}
-            castShadow={bucket !== 'glass' && bucket !== 'glow'}
-            receiveShadow={bucket !== 'glass' && bucket !== 'glow'}
-          />
+        <mesh name="shade" geometry={shapes.shade} material={shadeMaterial} />
+        {shapes.surfaces.map(([bucket, geometry]) => (
+          <mesh key={bucket} name={bucket} geometry={geometry} material={paint.get(bucket)} castShadow={castsShadow(bucket)} receiveShadow={!isClear(bucket)} />
         ))}
       </group>
     </group>

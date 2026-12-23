@@ -123,3 +123,19 @@ test('3D view: a filter marks the flats that do not match', async ({ page }) => 
   await expect(page.getByRole('button', { name: /^Flat 7A, 3BHK, (Available|On hold|Sold)$/ })).toBeVisible()
   await expect(page.getByText('4 of 8 match your filters')).toBeVisible()
 })
+
+test('the building shows its real paint, and availability at the press of a button', async ({ page }) => {
+  await page.goto('/')
+  await waitForScene(page)
+  const button = page.getByRole('button', { name: 'Show available flats' })
+  await expect(page.getByRole('list', { name: 'Status colours' })).toBeHidden()
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('list', { name: 'Status colours' })).toBeVisible()
+  await button.click()
+  await expect(page.getByRole('list', { name: 'Status colours' })).toBeHidden()
+  // A floor is always coloured, so the key is there without asking.
+  await page.goto('/floor/7')
+  await expect(page.getByRole('list', { name: 'Status colours' })).toBeVisible()
+  await expect(button).toHaveCount(0)
+})

@@ -5,6 +5,7 @@ import { getSlot, getType } from '../data'
 import type { Unit } from '../data/schema'
 import { inverseTransformPoint, transformPoint } from '../lib/geometry'
 import { EYE_HEIGHT, PLAYER_RADIUS, moveCircle, navFor } from '../lib/walk'
+import { useUi } from '../state/store'
 import { useWalk } from '../state/walk'
 import { PLATE_L, PLATE_W, elevation, toWorldX, toWorldZ } from './layout'
 
@@ -29,6 +30,9 @@ export function WalkControls({ unit, interior }: { unit: Unit; interior: React.R
     // Any change of position, from here or from the plan, needs a new frame.
     return useWalk.subscribe(() => invalidate())
   }, [unit, invalidate])
+
+  // The furniture came or went: nobody may be left standing inside a sofa.
+  useEffect(() => useUi.subscribe((now, before) => now.furnished !== before.furnished && useWalk.getState().settle(unit)), [unit])
 
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
@@ -130,7 +134,7 @@ export function WalkControls({ unit, interior }: { unit: Unit; interior: React.R
         const world = { x: (-Math.sin(yaw) * f + Math.cos(yaw) * r) * n, z: (-Math.cos(yaw) * f - Math.sin(yaw) * r) * n }
         const here = transformPoint(slot, { x, z })
         const to = inverseTransformPoint(slot, { x: here.x + world.x, z: here.z + world.z })
-        ;({ x, z } = moveCircle({ x, z }, { x: to.x - x, z: to.z - z }, navFor(getType(unit.type)).solids, PLAYER_RADIUS))
+        ;({ x, z } = moveCircle({ x, z }, { x: to.x - x, z: to.z - z }, navFor(getType(unit.type), useUi.getState().furnished).solids, PLAYER_RADIUS))
       }
     } else if (path.length > 0) {
       let left = GLIDE * dt

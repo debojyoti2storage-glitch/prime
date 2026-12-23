@@ -11,7 +11,7 @@ describe('day and evening light', () => {
     const day = sunDirection('day', road)
     const evening = sunDirection('evening', road)
     expect(Math.hypot(...day)).toBeCloseTo(1)
-    expect(day[1]).toBeGreaterThan(0.6)
+    expect(day[1]).toBeGreaterThan(0.5)
     // The road side faces south-east, so the day sun falls on it and the evening sun does not.
     expect(day[2]).toBeGreaterThan(0)
     expect(evening[2]).toBeLessThan(0)

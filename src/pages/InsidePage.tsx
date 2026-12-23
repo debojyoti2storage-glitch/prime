@@ -1,18 +1,22 @@
 import { Suspense, lazy, useMemo } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { getType, getUnit, isDivided, project } from '../data'
 import type { Unit } from '../data/schema'
 import { hasWebGL } from '../lib/env'
+import { viewSearch } from '../lib/furnished'
 import { formatRoomSize, formatSqft, ordinal } from '../lib/format'
 import { roomAt } from '../lib/walk'
 import { usePhone } from '../lib/usePhone'
+import { useUi } from '../state/store'
 import { useWalk } from '../state/walk'
+import { FittingsNote, FurnishSwitch } from '../ui/FurnishSwitch'
 import { FlatPlan } from '../ui/FlatPlan'
 import { LegalNote } from '../ui/LegalNote'
 import { SaveButton } from '../ui/SaveButton'
 import { SceneBoundary } from '../ui/SceneBoundary'
 import { StatusBadge } from '../ui/StatusBadge'
 import { TimeSwitch } from '../ui/TimeSwitch'
+import '../styles/inside.css'
 
 const InsideScene = lazy(() => import('../three/InsideScene'))
 
@@ -27,7 +31,9 @@ type View = (typeof VIEWS)[number]['id']
 export function InsidePage() {
   const { flatId, view } = useParams()
   const webgl = useMemo(() => hasWebGL(), [])
+  const { search } = useLocation()
   const phone = usePhone()
+  const furnished = useUi((s) => s.furnished)
   const unit = getUnit(flatId)
   const known = VIEWS.some((v) => v.id === view)
 
@@ -73,7 +79,7 @@ export function InsidePage() {
           {VIEWS.map((v) => (
             <Link
               key={v.id}
-              to={`/flat/${unit.id}/${v.id}`}
+              to={{ pathname: `/flat/${unit.id}/${v.id}`, search: viewSearch(search, furnished) }}
               replace
               className={`views__btn${v.id === shown ? ' is-active' : ''}`}
               aria-current={v.id === shown ? 'page' : undefined}
@@ -83,6 +89,11 @@ export function InsidePage() {
           ))}
         </nav>
       )}
+
+      <div className="furnish">
+        <FurnishSwitch />
+        {shown !== 'plan' && <FittingsNote />}
+      </div>
 
       {shown === 'inside' && (
         <p className="hint hint--low" role="note">
@@ -99,11 +110,12 @@ function WalkPanel({ unit }: { unit: Unit }) {
   const type = getType(unit.type)
   const goTo = useWalk((s) => s.goTo)
   const goToRoom = useWalk((s) => s.goToRoom)
+  const furnished = useUi((s) => s.furnished)
   const here = useWalk((s) => roomAt(type.rooms, s)?.id)
   return (
     <section className="walk" aria-label="Move around the flat">
       <div className="walk__map">
-        <FlatPlan unit={unit} onPick={(p) => goTo(unit, p)} />
+        <FlatPlan unit={unit} furnished={furnished} onPick={(p) => goTo(unit, p)} />
       </div>
       <div className="walk__side">
         <p className="walk__hint">
@@ -128,13 +140,15 @@ function WalkPanel({ unit }: { unit: Unit }) {
 
 function PlanView({ unit }: { unit: Unit }) {
   const type = getType(unit.type)
+  const furnished = useUi((s) => s.furnished)
   return (
     <main className="plan-page">
       <h1 className="sr-only">
         Floor plan of flat {unit.id}, {project.block}
       </h1>
+      <FittingsNote />
       <div className="plan-page__sheet">
-        <FlatPlan unit={unit} />
+        <FlatPlan unit={unit} furnished={furnished} />
       </div>
       <table className="plan-page__rooms">
         <caption>Clear room sizes from the typical floor plan</caption>

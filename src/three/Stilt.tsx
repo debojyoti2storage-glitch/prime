@@ -1,30 +1,48 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import * as THREE from 'three'
-import { GROUND_H, columnBoxes } from './layout'
-
-const PARTS = columnBoxes
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { useThree } from '@react-three/fiber'
+import { LOOKS } from '../lib/daylight'
+import { useUi } from '../state/store'
+import { Cars } from './cars'
+import { kitLook } from './roofKit'
+import { KIT_TEXTURES } from './roofTextures'
+import { PARKED_CARS } from './stiltLayout'
+import { buildFloor, buildStilt, underBuilding } from './stiltParts'
 
 /** The open parking level under the flats. It never moves. */
 export function Stilt({ lite }: { lite: boolean }) {
-  const ref = useRef<THREE.InstancedMesh>(null)
-  const box = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
-  useEffect(() => () => box.dispose(), [box])
+  const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
+  const time = useUi((s) => s.time)
+  const lamps = useMemo(() => ({ value: 0 }), [])
+  const look = useMemo(() => kitLook(lamps, lite), [lamps, lite])
+  const mine = useMemo(
+    () => ({
+      frame: buildStilt(lite),
+      floor: buildFloor(lite),
+      plaster: KIT_TEXTURES.plaster(),
+      concrete: KIT_TEXTURES.parking(),
+      shine: lite ? null : KIT_TEXTURES.parkingShine(),
+    }),
+    [lite],
+  )
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true
+    invalidate()
+    return () => Object.values(mine).forEach((v) => v?.dispose())
+  }, [mine, gl, invalidate])
   useLayoutEffect(() => {
-    const mesh = ref.current
-    if (!mesh) return
-    const o = new THREE.Object3D()
-    PARTS.forEach((c, i) => {
-      o.position.set(c.cx, GROUND_H / 2, c.cz)
-      o.scale.set(c.w, GROUND_H, c.d)
-      o.updateMatrix()
-      mesh.setMatrixAt(i, o.matrix)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [])
+    lamps.value = LOOKS[time].lamps
+    invalidate()
+  }, [time, lamps, invalidate])
   return (
-    <instancedMesh ref={ref} args={[box, undefined, PARTS.length]} castShadow receiveShadow={!lite}>
-      <meshStandardMaterial color="#cfcac0" roughness={0.9} />
-    </instancedMesh>
+    <group>
+      <mesh geometry={mine.frame} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors map={mine.plaster} {...look} />
+      </mesh>
+      <mesh geometry={mine.floor} receiveShadow>
+        <meshStandardMaterial vertexColors map={mine.concrete} roughnessMap={mine.shine} {...look} />
+      </mesh>
+      <Cars places={PARKED_CARS} lite={lite} light={underBuilding} />
+    </group>
   )
 }

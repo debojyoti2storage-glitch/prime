@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { launchBlockers } from './scripts/launch'
 import { allPages, extraFiles, renderPage } from './scripts/pages'
+import { projectElements, slimFiber } from './scripts/slim'
 import { project, unitsFile } from './src/data'
 
 /** The site is served from a folder on GitHub Pages; `npm run publish-site` sets this. */
@@ -51,9 +52,23 @@ function sitePages(): Plugin {
   }
 }
 
+function slimThree(): Plugin {
+  return {
+    name: 'slim-three',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/@react-three[\\/]fiber.*react-three-fiber\.esm\.js/.test(id)) return
+      const slim = slimFiber(code, projectElements())
+      if (!slim) this.warn('React Three Fiber has changed: the 3D library is sent whole. See scripts/slim.ts.')
+      return slim ? { code: slim, map: null } : null
+    },
+  }
+}
+
 export default defineConfig({
   base,
-  plugins: [react(), sitePages()],
+  plugins: [react(), slimThree(), sitePages()],
   test: { include: ['tests/**/*.test.ts'] },
   build: {
     target: 'es2022',

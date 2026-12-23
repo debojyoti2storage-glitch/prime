@@ -41,3 +41,34 @@ test('the graphics check is made once, not twice', async ({ page }) => {
   // One to find out what the device can do, one for the building itself.
   expect(await page.evaluate(() => (window as unknown as { __webgl: Set<unknown> }).__webgl.size)).toBe(2)
 })
+
+test('the picture of the building stays until the 3D view is ready, then goes', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((r) => (release = r))
+  await page.route(/assets\/three-/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/', { waitUntil: 'commit' })
+  const poster = page.locator('.poster img')
+  await expect(poster).toBeVisible()
+  expect(await poster.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(300)
+  release()
+  await waitForScene(page)
+  await expect(page.locator('.poster')).toHaveCount(0)
+})
+
+test('a second visit takes the program files from the device, and prices fresh', async ({ page }) => {
+  await page.goto('/list')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await page.getByRole('table').waitFor()
+  // The files are kept on the first load that passes through the helper; from then on none is fetched again.
+  await page.reload()
+  await page.getByRole('table').waitFor()
+  const sizes = await page.evaluate(() =>
+    (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((r) => r.name.includes('/assets/')).map((r) => ({ name: r.name, kept: r.workerStart > 0 })),
+  )
+  expect(sizes.length).toBeGreaterThan(1)
+  expect(sizes.every((s) => s.kept), JSON.stringify(sizes)).toBe(true)
+})

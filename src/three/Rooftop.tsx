@@ -1,31 +1,39 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import * as THREE from 'three'
-import { BUILDING_HEIGHT, coreBoxes } from './layout'
-
-/** Lift machine room and stair head over each core. */
-const PARTS = coreBoxes.filter((c) => c.roof).map((c) => c.box)
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { useThree } from '@react-three/fiber'
+import { LOOKS } from '../lib/daylight'
+import { useUi } from '../state/store'
+import { kitLook } from './roofKit'
+import { buildDeck, buildRoof } from './roofParts'
+import { KIT_TEXTURES } from './roofTextures'
 
 /** Everything on top of the roof slab. Building.tsx lifts it away with the floors, so positions here are for the closed building. */
 export function Rooftop({ lite }: { lite: boolean }) {
-  const ref = useRef<THREE.InstancedMesh>(null)
-  const box = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
-  useEffect(() => () => box.dispose(), [box])
+  const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
+  const time = useUi((s) => s.time)
+  const lamps = useMemo(() => ({ value: 0 }), [])
+  const look = useMemo(() => kitLook(lamps, lite), [lamps, lite])
+  const mine = useMemo(
+    () => ({ walls: buildRoof(lite), deck: buildDeck(lite), plaster: KIT_TEXTURES.plaster(), screed: KIT_TEXTURES.roof() }),
+    [lite],
+  )
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true
+    invalidate()
+    return () => Object.values(mine).forEach((v) => v.dispose())
+  }, [mine, gl, invalidate])
   useLayoutEffect(() => {
-    const mesh = ref.current
-    if (!mesh) return
-    const o = new THREE.Object3D()
-    PARTS.forEach((c, i) => {
-      o.position.set(c.cx, BUILDING_HEIGHT + 1.5, c.cz)
-      o.scale.set(c.w, 3, c.d)
-      o.updateMatrix()
-      mesh.setMatrixAt(i, o.matrix)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [])
+    lamps.value = LOOKS[time].lamps
+    invalidate()
+  }, [time, lamps, invalidate])
   return (
-    <instancedMesh ref={ref} args={[box, undefined, PARTS.length]} castShadow receiveShadow={!lite}>
-      <meshStandardMaterial color="#e8e4dc" roughness={0.9} />
-    </instancedMesh>
+    <group>
+      <mesh geometry={mine.walls} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors map={mine.plaster} {...look} />
+      </mesh>
+      <mesh geometry={mine.deck} receiveShadow>
+        <meshStandardMaterial vertexColors map={mine.screed} {...look} />
+      </mesh>
+    </group>
   )
 }

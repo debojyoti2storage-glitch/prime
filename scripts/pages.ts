@@ -64,6 +64,11 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 
 /** What the visitor sees until the page's own code runs, and for good if it never does. */
 function shell(info: PageInfo, base: string): string {
+  // The same picture as in src/ui/Poster.tsx, so that nothing jumps when the app takes over.
+  const poster =
+    info.scene === 'explore'
+      ? `<picture class="poster"><source media="(max-width: 700px)" srcset="${base}poster/phone.webp" /><img src="${base}poster/wide.webp" alt="" fetchpriority="high" /></picture>`
+      : ''
   const { name, block, address, contacts } = project
   const calls = contacts.phones.map((p) => `<a href="tel:${p.replace(/\s/g, '')}">${p}</a>`).join(' · ')
   const noscript = `<noscript><p>${esc(info.title)}</p><p>This site needs JavaScript. For the list of flats please call ${calls}.</p></noscript>`
@@ -71,7 +76,7 @@ function shell(info: PageInfo, base: string): string {
   return (
     `<div class="explore"><header class="topbar"><div class="brand brand--logo"><img src="${base}logo-mark.png" alt="" width="35" height="32" />` +
     `<span><span class="brand__name">${esc(name)}</span><span class="brand__sub">${esc(block)} · ${esc(address.locality)}</span></span></div></header>` +
-    `<div class="explore__canvas"><div class="loading"><div class="loading__failed">Loading 3D view…${noscript}</div></div></div></div>`
+    `<div class="explore__canvas">${poster}<div class="loading"><div class="loading__failed"><span class="loading__note">Loading 3D view…</span>${noscript}</div></div></div></div>`
   )
 }
 

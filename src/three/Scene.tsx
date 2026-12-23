@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { getSlot, getUnit, project, units } from '../data'
+import { STEADY, drawBudget, nextSharpness } from '../lib/budget'
 import { LOOKS, sunDirection } from '../lib/daylight'
 import { needsLiteGraphics, prefersReducedMotion } from '../lib/env'
+import { stillProgress } from '../lib/stillFrame'
 import { PHONE_QUERY } from '../lib/usePhone'
 import { useUi } from '../state/store'
 import { Building, LIFT } from './Building'
 import { FloorLabelButtons, FloorLabelTracker } from './FloorLabels'
 import { Sky, SkyReflections } from './Sky'
+import { StillFrame } from './StillFrame'
 import { Surroundings } from './Surroundings'
 import { useIsStill } from './useIsStill'
 import { BUILDING_HEIGHT, ROOF_LEVEL, elevation, outwardDirection, unitBoxes, unitCentre } from './layout'
@@ -23,6 +26,8 @@ export interface SceneProps {
   mode: SceneMode
   matches?: Set<string> | null
   onSelectFlat: (id: string) => void
+  /** Called once the first picture is on screen. */
+  onReady?: () => void
 }
 
 const FOV = 38
@@ -113,6 +118,33 @@ function StaticShadows({ time }: { time: string }) {
   return null
 }
 
+/** Draws fewer pixels while the view moves if frames take long, and the sharp picture again once it rests. */
+function SteadyPixels({ sharp }: { sharp: number }) {
+  const { setDpr, invalidate } = useThree()
+  const speed = useRef(STEADY)
+  const last = useRef({ view: new THREE.Matrix4(), timer: 0 })
+  useEffect(() => {
+    const l = last.current
+    setDpr(sharp)
+    return () => window.clearTimeout(l.timer)
+  }, [sharp, setDpr])
+  useFrame(({ camera }, delta) => {
+    const l = last.current
+    if (l.view.equals(camera.matrixWorld)) return
+    l.view.copy(camera.matrixWorld)
+    speed.current = nextSharpness(speed.current, delta * 1000)
+    const { scale } = speed.current
+    if (scale === 1) return
+    setDpr(sharp * scale)
+    window.clearTimeout(l.timer)
+    l.timer = window.setTimeout(() => {
+      setDpr(sharp)
+      invalidate()
+    }, 250)
+  })
+  return null
+}
+
 /** Lets Playwright find a flat on screen (only when the browser is automated). */
 function TestHooks({ offsetsRef, focusFloor, view }: { offsetsRef: React.MutableRefObject<Float32Array>; focusFloor: number | null; view: string }) {
   const { camera, gl, get } = useThree()
@@ -123,6 +155,7 @@ function TestHooks({ offsetsRef, focusFloor, view }: { offsetsRef: React.Mutable
     w.__scene = {
       time: () => useUi.getState().time,
       flatCount: units.length,
+      refined: () => stillProgress.done,
       state: get,
       renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, frame: gl.info.render.frame }),
       /** True once the camera and the lifted floors have stopped moving. */
@@ -144,7 +177,35 @@ function TestHooks({ offsetsRef, focusFloor, view }: { offsetsRef: React.Mutable
   return null
 }
 
-export default function Scene({ mode, matches, onSelectFlat }: SceneProps) {
+/**
+ * Prepares all materials before the first picture, so that the page stays responsive meanwhile.
+ * Some phones do that work beside the page; elsewhere it is simply done at once.
+ */
+function FirstPicture({ onPrepared, onReady }: { onPrepared: () => void; onReady?: () => void }) {
+  const { gl, scene, camera, invalidate } = useThree()
+  const drawn = useRef(0)
+  useEffect(() => {
+    let left = false
+    const go = () => {
+      if (!left) onPrepared()
+      left = true
+    }
+    const timer = window.setTimeout(go, 5000)
+    gl.compileAsync(scene, camera).then(go, go)
+    return () => {
+      left = true
+      window.clearTimeout(timer)
+    }
+  }, [gl, scene, camera, onPrepared])
+  useFrame(() => {
+    // The second one proves that the first is on screen.
+    if (++drawn.current === 1) invalidate()
+    else if (drawn.current === 2) onReady?.()
+  })
+  return null
+}
+
+export default function Scene({ mode, matches, onSelectFlat, onReady }: SceneProps) {
   // Only the id: following the pointer position here would re-render the scene on every move.
   const hoveredId = useUi((s) => s.hover?.id ?? null)
   const setHover = useUi((s) => s.setHover)
@@ -152,8 +213,14 @@ export default function Scene({ mode, matches, onSelectFlat }: SceneProps) {
   const look = LOOKS[time]
   const sun = sunDirection(time, project.orientation.roadBearing)
   const [lite] = useState(needsLiteGraphics)
+  const [budget] = useState(() => drawBudget({ width: window.innerWidth, height: window.innerHeight, ratio: window.devicePixelRatio, lite }))
+  const [prepared, setPrepared] = useState(false)
+  const onPrepared = useCallback(() => setPrepared(true), [])
   const offsetsRef = useRef(new Float32Array(ROOF_LEVEL + 2))
   const labels = useRef(new Map<string, HTMLElement>())
+  const sunRef = useRef<THREE.DirectionalLight>(null)
+  const skyRef = useRef<THREE.HemisphereLight>(null)
+  const showStatus = useUi((s) => s.showStatus)
 
   const selectedId = mode.kind === 'flat' ? mode.id : null
   const focusFloor =
@@ -179,8 +246,10 @@ export default function Scene({ mode, matches, onSelectFlat }: SceneProps) {
     <>
     <Canvas
       shadows="percentage"
-      frameloop="demand"
-      dpr={[1, 2]}
+      // Full quality tone maps in StillFrame.tsx instead.
+      flat={!lite}
+      frameloop={prepared ? 'demand' : 'never'}
+      dpr={budget.sharp}
       camera={{ fov: FOV, near: 2, far: 1200, position: [30, 41, 104] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onPointerMissed={() => setHover(null)}
@@ -189,22 +258,26 @@ export default function Scene({ mode, matches, onSelectFlat }: SceneProps) {
       <Sky time={time} />
       {!lite && <SkyReflections time={time} intensity={0.35} />}
       <fog attach="fog" args={[look.horizon, 190, 640]} />
-      <hemisphereLight args={[look.skyLight, look.groundLight, look.ambient * (lite ? 1 : 0.8)]} />
+      <hemisphereLight ref={skyRef} args={[look.skyLight, look.groundLight, look.ambient * (lite ? 1 : 0.8)]} />
       <directionalLight
+        ref={sunRef}
         position={[sun[0] * 146, sun[1] * 146, sun[2] * 146]}
         color={look.sun}
         intensity={look.sunlight}
-        castShadow={look.shadows}
-        shadow-mapSize={[2048, 2048]}
+        // Without the finer picture there is no use for shadows after sunset.
+        castShadow={look.shadows || !lite}
+        shadow-intensity={look.shadows ? 1 : 0}
+        shadow-mapSize={[budget.shadow, budget.shadow]}
         // Just wide enough, seen from the sun, for Blocks 1 to 4, ours, the wall and the trees along the road.
         shadow-camera-left={-106}
         shadow-camera-right={90}
         shadow-camera-top={60}
         shadow-camera-bottom={-85}
-        shadow-camera-far={300}
+        shadow-camera-far={330}
         shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
       />
-      <Surroundings />
+      <Surroundings lite={lite} />
       <Building
         lite={lite}
         focusFloor={focusFloor}
@@ -217,7 +290,20 @@ export default function Scene({ mode, matches, onSelectFlat }: SceneProps) {
       />
       {focusFloor !== null && <FloorLabelTracker floor={focusFloor} labels={labels} />}
       <CameraRig mode={mode} />
+      <FirstPicture onPrepared={onPrepared} onReady={onReady} />
       <StaticShadows time={time} />
+      <SteadyPixels sharp={budget.sharp} />
+      {!lite && (
+        <StillFrame
+          sun={sunRef}
+          sky={skyRef}
+          signature={[time, selectedId, hoveredId, focusFloor, showStatus, matches && [...matches].join()].join('/')}
+          centre={[0, 0, 10]}
+          exposure={look.exposure}
+          glow={look.bloom}
+          warm={time === 'day' ? 1 : 0.4}
+        />
+      )}
       <TestHooks offsetsRef={offsetsRef} focusFloor={focusFloor} view={`${mode.kind}/${focusFloor}/${selectedId}`} />
     </Canvas>
     {focusFloor !== null && (

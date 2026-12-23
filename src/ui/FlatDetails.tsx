@@ -42,6 +42,11 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
         )}
         <SaveButton id={unit.id} />
       </div>
+      {show3d && !divided && (
+        <p className="fine">
+          Rooms can be seen furnished or <Link to={`/flat/${unit.id}/inside?furnished=no`}>unfurnished</Link>.
+        </p>
+      )}
 
       {sold && <SoldNote unit={unit} />}
       {divided && (
