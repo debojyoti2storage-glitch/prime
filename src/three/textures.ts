@@ -1,15 +1,15 @@
 /** Surface patterns drawn in code, after the finishes in the owner's model-flat videos. No image files to load. */
 import * as THREE from 'three'
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let s = seed
   return () => (s = (s * 16807) % 2147483647) / 2147483647
 }
 
-type Draw = (g: CanvasRenderingContext2D, w: number, h: number, rand: () => number) => void
+export type Draw = (g: CanvasRenderingContext2D, w: number, h: number, rand: () => number) => void
 
 /** `size` is how many metres one copy of the picture covers. */
-function make(w: number, h: number, size: [number, number], draw: Draw): THREE.CanvasTexture {
+export function make(w: number, h: number, size: [number, number], draw: Draw): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -139,7 +139,7 @@ const door: Draw = (g, w, h) => {
 }
 
 /** Fine speckle in light and dark, for surfaces seen from far away. */
-function speckle(g: CanvasRenderingContext2D, w: number, h: number, rand: () => number, count: number, size: number, strength: number) {
+export function speckle(g: CanvasRenderingContext2D, w: number, h: number, rand: () => number, count: number, size: number, strength: number) {
   for (let i = 0; i < count; i++) {
     g.fillStyle = `rgba(${rand() < 0.5 ? '0,0,0' : '255,255,255'},${(rand() * strength).toFixed(3)})`
     const s = size * (0.4 + rand())

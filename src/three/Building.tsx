@@ -7,14 +7,13 @@ import { LOOKS, isLit } from '../lib/daylight'
 import { prefersReducedMotion } from '../lib/env'
 import { useUi } from '../state/store'
 import { glowing, windowColour } from './lamps'
+import { Rooftop } from './Rooftop'
+import { Stilt } from './Stilt'
 import {
-  BUILDING_HEIGHT,
   FLOOR_H,
-  GROUND_H,
   ROOF_LEVEL,
   SLAB,
   TOP_FLOOR,
-  columnBoxes,
   coreBoxes,
   elevation,
   flatParts,
@@ -94,12 +93,11 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
   const flatsRef = useRef<THREE.InstancedMesh>(null)
   const slabsRef = useRef<THREE.InstancedMesh>(null)
   const coresRef = useRef<THREE.InstancedMesh>(null)
-  const roofRef = useRef<THREE.InstancedMesh>(null)
+  const roofRef = useRef<THREE.Group>(null)
   const glassRef = useRef<THREE.InstancedMesh>(null)
   const framesRef = useRef<THREE.InstancedMesh>(null)
   const railsRef = useRef<THREE.InstancedMesh>(null)
   const shadesRef = useRef<THREE.InstancedMesh>(null)
-  const columnsRef = useRef<THREE.InstancedMesh>(null)
   const box = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
   const flatPart = useMemo(() => flatPartGeometry(), [])
   // Handed to the meshes ready-made, so they are ours to release.
@@ -116,9 +114,6 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
 
   const slabLevels = useMemo(() => Array.from({ length: ROOF_LEVEL }, (_, i) => i + 1), [])
   const coreFloors = useMemo(() => Array.from({ length: TOP_FLOOR }, (_, i) => i + 1), [])
-
-  // Roof structures: lift machine room + stair head over each core.
-  const roofBoxes = useMemo(() => coreBoxes.filter((c) => c.roof).map((c) => c.box), [])
 
   const layout = useRef({ dirty: true })
   const animating = useRef(false)
@@ -181,23 +176,10 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
     facade(rails, railingBoxes)
     facade(shades, shadeBoxes)
 
-    k = 0
-    const rs = hide(ROOF_LEVEL) ? 0 : 1
-    for (const c of roofBoxes) {
-      setBox(roof, k++, c.cx, BUILDING_HEIGHT + 1.5 + (off[ROOF_LEVEL] ?? 0), c.cz, c.w * rs, 3 * rs, c.d * rs)
-    }
-    roof.instanceMatrix.needsUpdate = true
-    roof.computeBoundingSphere()
+    // The roof lifts away with the floors, all in one piece.
+    roof.position.y = off[ROOF_LEVEL] ?? 0
+    roof.visible = !hide(ROOF_LEVEL)
   }
-
-  // Static stilt columns.
-  useLayoutEffect(() => {
-    const cols = columnsRef.current
-    if (!cols) return
-    columnBoxes.forEach((c, i) => setBox(cols, i, c.cx, GROUND_H / 2, c.cz, c.w, GROUND_H, c.d))
-    cols.instanceMatrix.needsUpdate = true
-    cols.computeBoundingSphere()
-  }, [])
 
   // Animate floors above the focus floor up and away. The canvas only draws on
   // demand, so the first step after a pause must not use the whole pause as dt.
@@ -325,13 +307,10 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, hiddenId 
         <meshStandardMaterial color="#fbfaf7" roughness={0.75} />
       </instancedMesh>
 
-      <instancedMesh ref={roofRef} args={[box, undefined, roofBoxes.length]} castShadow>
-        <meshStandardMaterial color="#e8e4dc" roughness={0.9} />
-      </instancedMesh>
-
-      <instancedMesh ref={columnsRef} args={[box, undefined, columnBoxes.length]} castShadow receiveShadow>
-        <meshStandardMaterial color="#cfcac0" roughness={0.9} />
-      </instancedMesh>
+      <group ref={roofRef}>
+        <Rooftop lite={lite} />
+      </group>
+      <Stilt lite={lite} />
     </group>
   )
 }
