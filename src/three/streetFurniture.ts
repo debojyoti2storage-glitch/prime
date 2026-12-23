@@ -370,7 +370,7 @@ export function haloMaterial(map: THREE.Texture): THREE.PointsMaterial {
 export function softSpot(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
-  const g = canvas.getContext('2d')!
+  const g = canvas.getContext('2d', { willReadFrequently: true })!
   const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32)
   for (const [at, a] of [[0, 1], [0.25, 0.62], [0.55, 0.2], [0.8, 0.05], [1, 0]] as const) fade.addColorStop(at, `rgba(255,255,255,${a})`)
   g.fillStyle = fade

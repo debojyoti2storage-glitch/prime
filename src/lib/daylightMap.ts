@@ -121,12 +121,17 @@ export function bakeDaylight(type: UnitType): DaylightMap {
       const d = Math.sqrt(d2)
       const light = (s.area * facing) / d / (d2 + 0.35)
       if (light < 0.002) continue
-      const steps = Math.floor(d / 0.04)
+      // Shorter than the thinnest wall, 10 cm.
+      const steps = Math.ceil(d / 0.08)
+      const stepX = dx / steps / CELL
+      const stepZ = dz / steps / CELL
+      let atX = (x - minX) / CELL
+      let atZ = (z - minZ) / CELL
       let clear = true
       for (let k = 1; k < steps && clear; k++) {
-        const c = Math.floor((x + (dx * k) / steps - minX) / CELL)
-        const r = Math.floor((z + (dz * k) / steps - minZ) / CELL)
-        clear = !wall[r * cols + c]
+        atX += stepX
+        atZ += stepZ
+        clear = !wall[(atZ | 0) * cols + (atX | 0)]
       }
       if (!clear) continue
       direct[i]! += light

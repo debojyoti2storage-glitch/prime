@@ -72,3 +72,19 @@ test('a second visit takes the program files from the device, and prices fresh',
   expect(sizes.length).toBeGreaterThan(1)
   expect(sizes.every((s) => s.kept), JSON.stringify(sizes)).toBe(true)
 })
+
+test('surface patterns are painted by the processor, which keeps the start free of long freezes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: boolean[] = ((window as unknown as { __paints: boolean[] }).__paints = [])
+    const get = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+      if (a[0] === '2d') seen.push((a[1] as CanvasRenderingContext2DSettings | undefined)?.willReadFrequently === true)
+      return get.apply(this, a)
+    } as typeof HTMLCanvasElement.prototype.getContext
+  })
+  await page.goto('/flat/7C/walk')
+  await waitForScene(page)
+  const paints = await page.evaluate(() => (window as unknown as { __paints: boolean[] }).__paints)
+  expect(paints.length).toBeGreaterThan(5)
+  expect(paints.filter((ok) => !ok)).toEqual([])
+})

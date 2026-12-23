@@ -162,8 +162,8 @@ export interface FacadeDials {
   horizon: { value: THREE.Color }
 }
 
-export function plasterMaterial(texture: THREE.Texture, dials: FacadeDials, lite: boolean, pushedBack = false): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
+export function plasterMaterial(texture: THREE.Texture, dials: FacadeDials, lite: boolean, pushedBack = false) {
+  const m = lite ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
   if (pushedBack) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uPlaster: { value: texture }, uLamps: dials.lamps })
@@ -309,13 +309,15 @@ const paneLook = /* glsl */ `
     if (frosted) mirror *= 0.4;
 
     diffuseColor.rgb = mix(cloth * (1.0 - mirror) * (frosted ? 0.8 : 0.45) * tucked, vec3(0.022, 0.021, 0.022) * (1.0 + 1.5 * fract(seed * 3.0)), frame);
-    roughnessFactor = mix(frosted ? 0.35 : 0.07, 0.42, frame);
+    #ifndef LITE
+      roughnessFactor = mix(frosted ? 0.35 : 0.07, 0.42, frame);
+    #endif
     totalEmissiveRadiance += mix(behind * tucked * vec3(0.90, 0.98, 0.96), sky, mirror) * (1.0 - frame) * (1.0 - 0.45 * bead);
   }
 `
 
-export function paneMaterial(texture: THREE.Texture, dials: FacadeDials, lite: boolean): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0 })
+export function paneMaterial(texture: THREE.Texture, dials: FacadeDials, lite: boolean) {
+  const m = lite ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0 })
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uPlaster: { value: texture }, uLamps: dials.lamps, uIndoors: dials.indoors, uZenith: dials.zenith, uHorizon: dials.horizon })
     shader.vertexShader = shader.vertexShader

@@ -5,6 +5,7 @@ playwright-report
 screenshots/*.png
 .env*
 dist-site
+dist-lead*
 
 # Kept on this computer only: owner's papers, review pictures and working notes
 /inputs/

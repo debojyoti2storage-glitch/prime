@@ -210,8 +210,8 @@ export const GROUND_LOOKS: Record<GroundKind | 'land', GroundLook> = {
   track: { dark: '#c9c2ba', light: '#f0e8de', patch: 0.012, loose: false },
 }
 
-export function groundMaterial(map: THREE.Texture, noise: THREE.Texture, look: GroundLook, lite: boolean): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 1 })
+export function groundMaterial(map: THREE.Texture, noise: THREE.Texture, look: GroundLook, lite: boolean) {
+  const m = lite ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 1 })
   const mix = look.loose && !lite
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
@@ -245,8 +245,8 @@ export function groundMaterial(map: THREE.Texture, noise: THREE.Texture, look: G
 }
 
 /** Ponds and river: dark water that mirrors the sky, with slow ripples. */
-export function waterMaterial(noise: THREE.Texture): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: '#38483c', roughness: 0.12, envMapIntensity: 2.6 })
+export function waterMaterial(noise: THREE.Texture, lite: boolean) {
+  const m = lite ? new THREE.MeshLambertMaterial({ color: '#38483c' }) : new THREE.MeshStandardMaterial({ color: '#38483c', roughness: 0.12, envMapIntensity: 2.6 })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uNoise = { value: noise }
     shader.vertexShader = shader.vertexShader

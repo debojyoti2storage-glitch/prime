@@ -41,7 +41,7 @@ export function Cars({ places, lite, light }: { places: CarPlace[]; lite: boolea
     <group>
       <mesh geometry={cars} castShadow receiveShadow>
         {lite ? (
-          <meshStandardMaterial vertexColors {...look} />
+          <meshLambertMaterial vertexColors {...look} />
         ) : (
           <meshPhysicalMaterial vertexColors clearcoat={1} clearcoatRoughness={0.04} {...look} />
         )}

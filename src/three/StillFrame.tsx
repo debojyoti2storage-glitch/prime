@@ -132,13 +132,15 @@ export interface StillFrameProps {
   glow?: number
   /** 1 by day, less when the light is already coloured. */
   warm?: number
+  /** Share of the sky's light that reaches everywhere; the rest comes from single spots of the sky and throws shadows. */
+  bounce?: number
 }
 
 /**
  * Takes over the drawing in full quality: film-like colours while moving, and once the view is still
  * a finer picture with soft shadows, built up over about a second. Then it stops, to save the battery.
  */
-export function StillFrame({ sun, sky, signature, centre = [0, 0, 0], reach = 115, exposure = 1, glow = 0.2, warm = 1 }: StillFrameProps) {
+export function StillFrame({ sun, sky, signature, centre = [0, 0, 0], reach = 115, exposure = 1, glow = 0.2, warm = 1, bounce = BOUNCE }: StillFrameProps) {
   const kit = useMemo(() => makeKit(), [])
   useEffect(() => () => kit.dispose(), [kit])
   // For reviews: ?still=off leaves the finer picture out, ?still=24 makes it with that many steps however slow it is.
@@ -179,6 +181,8 @@ export function StillFrame({ sun, sky, signature, centre = [0, 0, 0], reach = 11
     u.uWarm!.value = warm
     const now = performance.now()
     gl.info.reset()
+    // Without a sun (rooms in the evening) the ordinary picture is the final one.
+    const plain = me.off || !sun.current || !sky.current
 
     if (changed || me.step < 0) {
       me.key = signature
@@ -193,11 +197,11 @@ export function StillFrame({ sun, sky, signature, centre = [0, 0, 0], reach = 11
       gl.render(scene, cam)
       gl.setRenderTarget(null)
       u.uFine!.value = 0
-    } else if (sun.current && sky.current && me.step < plan.length && !me.off) {
+    } else if (!plain && sun.current && sky.current && me.step < plan.length) {
       if (me.step > 1 && me.step < 7) me.slow += now - me.at
       if (me.step === 7 && me.slow / 5 > TOO_SLOW && !Number(mode)) me.off = true
       const sample = plan[me.step]!
-      const restore = lightFrom(sample, sun.current, sky.current, centre, reach)
+      const restore = lightFrom(sample, sun.current, sky.current, centre, reach, bounce)
       cam.setViewOffset(size.x, size.y, sample.shift[0], sample.shift[1], size.x, size.y)
       gl.shadowMap.needsUpdate = true
       gl.setRenderTarget(shot)
@@ -227,20 +231,20 @@ export function StillFrame({ sun, sky, signature, centre = [0, 0, 0], reach = 11
     u.uBright!.value = bright.texture
     quad.material = grade
     quad.render(gl)
-    if (me.off || me.step >= plan.length) stillProgress.done = true
+    if (plain || me.step >= plan.length) stillProgress.done = true
     else invalidate()
   }, 1)
   return null
 }
 
 /** Points the sun light at one spot of the sun or the sky, and returns how to put it back. */
-function lightFrom(sample: ReturnType<typeof samplePlan>[number], sun: THREE.DirectionalLight, sky: THREE.HemisphereLight, centre: [number, number, number], reach: number) {
+function lightFrom(sample: ReturnType<typeof samplePlan>[number], sun: THREE.DirectionalLight, sky: THREE.HemisphereLight, centre: [number, number, number], reach: number, bounce: number) {
   const cam = sun.shadow.camera
   const old = {
     at: sun.position.clone(), colour: sun.color.clone(), strength: sun.intensity, target: sun.target.position.clone(), shade: sun.shadow.intensity,
     sky: sky.color.clone(), edges: [cam.left, cam.right, cam.top, cam.bottom, cam.far] as const,
   }
-  sky.color.multiplyScalar(BOUNCE)
+  sky.color.multiplyScalar(bounce)
   if (sample.sun) {
     const away = sun.position.clone().sub(sun.target.position)
     const far = away.length()
@@ -251,7 +255,7 @@ function lightFrom(sample: ReturnType<typeof samplePlan>[number], sun: THREE.Dir
     sun.target.position.set(...centre)
     sun.position.set(...sample.ray).multiplyScalar(reach * 1.4).add(sun.target.position)
     sun.color.copy(old.sky)
-    sun.intensity = sky.intensity * sample.sky * (1 - BOUNCE)
+    sun.intensity = sky.intensity * sample.sky * (1 - bounce)
     sun.shadow.intensity = 1
     ;[cam.left, cam.right, cam.top, cam.bottom, cam.far] = [-reach, reach, reach, -reach, reach * 2.8]
   }

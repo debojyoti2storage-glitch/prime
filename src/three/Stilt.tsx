@@ -3,7 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { LOOKS } from '../lib/daylight'
 import { useUi } from '../state/store'
 import { Cars } from './cars'
-import { kitLook } from './roofKit'
+import { kitLook, ownShadow } from './roofKit'
 import { KIT_TEXTURES } from './roofTextures'
 import { PARKED_CARS } from './stiltLayout'
 import { buildFloor, buildStilt, underBuilding } from './stiltParts'
@@ -21,6 +21,7 @@ export function Stilt({ lite }: { lite: boolean }) {
       floor: buildFloor(lite),
       plaster: KIT_TEXTURES.plaster(),
       concrete: KIT_TEXTURES.parking(),
+      shadow: ownShadow(),
       shine: lite ? null : KIT_TEXTURES.parkingShine(),
     }),
     [lite],
@@ -36,11 +37,11 @@ export function Stilt({ lite }: { lite: boolean }) {
   }, [time, lamps, invalidate])
   return (
     <group>
-      <mesh geometry={mine.frame} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors map={mine.plaster} {...look} />
+      <mesh geometry={mine.frame} castShadow receiveShadow customDepthMaterial={mine.shadow}>
+        {lite ? <meshLambertMaterial vertexColors map={mine.plaster} {...look} /> : <meshStandardMaterial vertexColors map={mine.plaster} {...look} />}
       </mesh>
       <mesh geometry={mine.floor} receiveShadow>
-        <meshStandardMaterial vertexColors map={mine.concrete} roughnessMap={mine.shine} {...look} />
+        {lite ? <meshLambertMaterial vertexColors map={mine.concrete} {...look} /> : <meshStandardMaterial vertexColors map={mine.concrete} roughnessMap={mine.shine} {...look} />}
       </mesh>
       <Cars places={PARKED_CARS} lite={lite} light={underBuilding} />
     </group>

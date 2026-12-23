@@ -4,6 +4,7 @@ import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { getSlot, getType, project, units } from '../data'
 import type { Unit } from '../data/schema'
+import { drawBudget } from '../lib/budget'
 import { LOOKS, sunDirection } from '../lib/daylight'
 import { needsLiteGraphics, prefersReducedMotion } from '../lib/env'
 import { formatRoomSize } from '../lib/format'
@@ -14,8 +15,11 @@ import { useWalk } from '../state/walk'
 import { Building } from './Building'
 import { CUT, Interior, SoftLight } from './Interior'
 import { Sky } from './Sky'
+import { SteadyPixels } from './SteadyPixels'
+import { StillFrame } from './StillFrame'
 import { Surroundings } from './Surroundings'
 import { WalkControls } from './WalkControls'
+import { stillProgress } from '../lib/stillFrame'
 import { useIsStill } from './useIsStill'
 import { ROOF_LEVEL, elevation, rectToWorld, toWorldX, toWorldZ, unitBoxes } from './layout'
 
@@ -72,13 +76,12 @@ function SpeedWatch({ onSlow }: { onSlow: () => void }) {
   return null
 }
 
-/** In the lighter look, draws fewer pixels while moving and a sharp picture once still. */
-function MovingPixels({ lite }: { lite: boolean }) {
+/** In the lighter look, draws fewer pixels while walking and a sharp picture once still. */
+function MovingPixels() {
   const { setDpr, invalidate } = useThree()
   useEffect(() => {
-    const sharp = Math.min(window.devicePixelRatio, lite ? 1 : 2)
+    const sharp = 1
     setDpr(sharp)
-    if (!lite) return
     let coarse = false
     let timer = 0
     const stop = useWalk.subscribe(() => {
@@ -97,7 +100,7 @@ function MovingPixels({ lite }: { lite: boolean }) {
       stop()
       window.clearTimeout(timer)
     }
-  }, [lite, setDpr, invalidate])
+  }, [setDpr, invalidate])
   return null
 }
 
@@ -106,9 +109,8 @@ const ROOM_SHADOW = [-9, 9, -9, 9] as const
 /** Wide enough for the shadow of Block 2 on our side and of our own building on the other. */
 const SITE_SHADOW = [-57, 32, -37, 46] as const
 
-function Sun({ unit, walking }: { unit: Unit; walking: boolean }) {
+function Sun({ unit, walking, light: ref }: { unit: Unit; walking: boolean; light: React.RefObject<THREE.DirectionalLight | null> }) {
   const look = LOOKS.day
-  const ref = useRef<THREE.DirectionalLight>(null)
   const { scene, gl, invalidate } = useThree()
   const box = unitBoxes[units.indexOf(unit)]!
   // From above the sun shines on the flat only; on a walk it lights the whole site, seen from the balcony.
@@ -126,7 +128,7 @@ function Sun({ unit, walking }: { unit: Unit; walking: boolean }) {
     return () => {
       scene.remove(light.target)
     }
-  }, [x, y, z, scene, gl, invalidate, walking])
+  }, [ref, x, y, z, scene, gl, invalidate, walking])
   const real = sunDirection('day', project.orientation.roadBearing)
   const from: [number, number, number] = walking ? [real[0] * 118, real[1] * 118, real[2] * 118] : [-7, 16, -6]
   const [left, right, bottom, top] = walking ? SITE_SHADOW : ROOM_SHADOW
@@ -212,6 +214,7 @@ function TestHooks({ unit, view }: { unit: Unit; view: InsideView }) {
     w.__scene = {
       time: () => useUi.getState().time,
       view,
+      refined: () => stillProgress.done,
       state: get,
       renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, frame: gl.info.render.frame, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
       settled: () => {
@@ -242,7 +245,11 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
   const interior = useRef<THREE.Group>(null)
   const offsets = useRef(new Float32Array(ROOF_LEVEL + 2))
   const walking = view === 'walk'
+  const sunRef = useRef<THREE.DirectionalLight>(null)
+  const skyRef = useRef<THREE.HemisphereLight>(null)
+  const furnished = useUi((s) => s.furnished)
   const [lite, setLite] = useState(needsLiteGraphics)
+  const [budget] = useState(() => drawBudget({ width: window.innerWidth, height: window.innerHeight, ratio: window.devicePixelRatio, lite }))
   const time = useUi((s) => s.time)
   const evening = time === 'evening'
   const look = LOOKS[time]
@@ -252,7 +259,7 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
       <Canvas
         shadows="percentage"
         frameloop="demand"
-        dpr={[1, 2]}
+        dpr={budget.sharp}
         camera={{ fov: FOV, near: 0.5, far: 200, position: [box.cx, elevation(unit.floor) + 20, box.cz + 8] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         aria-label={
@@ -265,11 +272,11 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
         {walking && <fog attach="fog" args={[look.horizon, 190, 640]} />}
         {!lite && <SoftLight intensity={(walking ? 0.5 : 0.45) * (evening ? 0.35 : 1)} />}
         {evening ? (
-          <hemisphereLight args={[look.skyLight, look.groundLight, look.ambient]} />
+          <hemisphereLight ref={skyRef} args={[look.skyLight, look.groundLight, look.ambient]} />
         ) : (
-          <hemisphereLight args={['#ffffff', '#efe8dc', (walking ? 1.4 : 0.9) * (lite ? 2.1 : 1.1)]} />
+          <hemisphereLight ref={skyRef} args={['#ffffff', '#efe8dc', (walking ? 1.4 : 0.9) * (lite ? 2.1 : 1.1)]} />
         )}
-        {evening ? <EveningFrame /> : <Sun unit={unit} walking={walking} />}
+        {evening ? <EveningFrame /> : <Sun unit={unit} walking={walking} light={sunRef} />}
         <Interior unit={unit} open={!walking} lite={lite} groupRef={interior} />
         {walking ? (
           <>
@@ -290,7 +297,7 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
                 offsetsRef={offsets}
               />
             </group>
-            <MovingPixels lite={lite} />
+            {lite ? <MovingPixels /> : <SteadyPixels sharp={budget.sharp} />}
             {!lite && <SpeedWatch onSlow={() => setLite(true)} />}
             <WalkControls unit={unit} interior={interior} />
           </>
@@ -303,6 +310,20 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
             <DollhouseCamera unit={unit} />
             <RoomLabelTracker unit={unit} labels={labels} />
           </>
+        )}
+        {!lite && (
+          <StillFrame
+            sun={sunRef}
+            sky={skyRef}
+            signature={[unit.id, view, time, furnished].join('/')}
+            centre={[box.cx, elevation(unit.floor), box.cz]}
+            reach={11}
+            // On a walk the daylight map already shades the rooms; from above the sky does it.
+            bounce={walking ? 1 : 0.32}
+            exposure={walking ? 0.7 : 0.62}
+            glow={evening ? 0.35 : 0.15}
+            warm={evening ? 0.4 : 1}
+          />
         )}
         <TestHooks unit={unit} view={view} />
       </Canvas>

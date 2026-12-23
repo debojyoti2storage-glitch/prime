@@ -219,10 +219,10 @@ const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean) => Piece[]> =
         ...times(Math.max(2, Math.round(w / 0.75) + 1), (i) => box((i * (w - 0.03)) / Math.max(1, Math.round(w / 0.75)), 0, 0.03, d - 0.05, 0, 0.825, 'granite')),
       ]
     return [
-      box(0, 0, w, d - 0.06, 0.1, 0.825, 'black'),
+      box(0.015, 0, w - 0.03, d - 0.07, 0.1, 0.825, 'black'),
       box(0, 0, w, d - 0.1, 0, 0.1, 'black'),
-      // End panels, as deep as the doors, so no dark line shows beside them.
-      ...[-0.002, w - 0.001].map((u) => box(u, 0, 0.003, d - 0.039, 0.1, 0.824, 'cupboard')),
+      // End panels, as deep as the doors and clear of the dark body, which would show through as a dashed line.
+      ...[-0.003, w - 0.001].map((u) => box(u, 0, 0.004, d - 0.039, 0.1, 0.824, 'cupboard')),
       ...times(doors, (i) => soft(i * dw + 0.002, d - 0.06, dw - 0.004, 0.022, 0.105, i % 3 === 2 ? 0.45 : 0.805, i % 3 === 1 ? 'kitchenAccent' : 'cupboard', 0.003)),
       ...times(doors, (i) => (i % 3 === 2 ? soft(i * dw + 0.002, d - 0.06, dw - 0.004, 0.022, 0.454, 0.805, 'cupboard', 0.003) : [])),
       ...times(doors, (i) => [0.765, ...(i % 3 === 2 ? [0.41] : [])].map((y) => box(i * dw + dw / 2 - 0.1, d - 0.038, 0.2, 0.018, y, y + 0.01, 'metal'))),

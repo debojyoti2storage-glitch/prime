@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import { LOOKS } from '../lib/daylight'
 import { useUi } from '../state/store'
-import { kitLook } from './roofKit'
+import { kitLook, ownShadow } from './roofKit'
 import { buildDeck, buildRoof } from './roofParts'
 import { KIT_TEXTURES } from './roofTextures'
 
@@ -14,7 +14,7 @@ export function Rooftop({ lite }: { lite: boolean }) {
   const lamps = useMemo(() => ({ value: 0 }), [])
   const look = useMemo(() => kitLook(lamps, lite), [lamps, lite])
   const mine = useMemo(
-    () => ({ walls: buildRoof(lite), deck: buildDeck(lite), plaster: KIT_TEXTURES.plaster(), screed: KIT_TEXTURES.roof() }),
+    () => ({ walls: buildRoof(lite), deck: buildDeck(lite), plaster: KIT_TEXTURES.plaster(), screed: KIT_TEXTURES.roof(), shadow: ownShadow() }),
     [lite],
   )
   useEffect(() => {
@@ -28,11 +28,11 @@ export function Rooftop({ lite }: { lite: boolean }) {
   }, [time, lamps, invalidate])
   return (
     <group>
-      <mesh geometry={mine.walls} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors map={mine.plaster} {...look} />
+      <mesh geometry={mine.walls} castShadow receiveShadow customDepthMaterial={mine.shadow}>
+        {lite ? <meshLambertMaterial vertexColors map={mine.plaster} {...look} /> : <meshStandardMaterial vertexColors map={mine.plaster} {...look} />}
       </mesh>
       <mesh geometry={mine.deck} receiveShadow>
-        <meshStandardMaterial vertexColors map={mine.screed} {...look} />
+        {lite ? <meshLambertMaterial vertexColors map={mine.screed} {...look} /> : <meshStandardMaterial vertexColors map={mine.screed} {...look} />}
       </mesh>
     </group>
   )

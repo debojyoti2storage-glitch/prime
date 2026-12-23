@@ -149,9 +149,9 @@ export class Face {
   }
 }
 
-/** Material for `Paint`: glow and shine from the corners, and faint weathering so that walls are not one flat colour. */
-export function paintMaterial(glow: Dial, noise: THREE.Texture | null): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+/** Material for `Paint`: glow and shine from the corners, and faint weathering so that walls are not one flat colour. Without `noise` it is the simple kind for the lighter look. */
+export function paintMaterial(glow: Dial, noise: THREE.Texture | null) {
+  const m = noise ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }) : new THREE.MeshLambertMaterial({ vertexColors: true })
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uGlow: glow, uNoise: { value: noise } })
     shader.vertexShader = shader.vertexShader

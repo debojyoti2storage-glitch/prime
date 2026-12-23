@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { getSlot, getUnit, project, units } from '../data'
-import { STEADY, drawBudget, nextSharpness } from '../lib/budget'
+import { drawBudget } from '../lib/budget'
 import { LOOKS, sunDirection } from '../lib/daylight'
 import { needsLiteGraphics, prefersReducedMotion } from '../lib/env'
 import { stillProgress } from '../lib/stillFrame'
@@ -12,6 +12,7 @@ import { useUi } from '../state/store'
 import { Building, LIFT } from './Building'
 import { FloorLabelButtons, FloorLabelTracker } from './FloorLabels'
 import { Sky, SkyReflections } from './Sky'
+import { SteadyPixels } from './SteadyPixels'
 import { StillFrame } from './StillFrame'
 import { Surroundings } from './Surroundings'
 import { useIsStill } from './useIsStill'
@@ -59,8 +60,8 @@ function CameraRig({ mode }: { mode: SceneMode }) {
         c.minDistance = 34
         c.maxDistance = 230
         c.maxPolarAngle = Math.PI / 2 - 0.08
-        // From across the road: our road front, the gate beside it and the shops of Block 2.
-        look([phone ? 12 : 34, 24, 104], Math.max(112, fitWidth(48)), phone ? -8 : -4.5, BUILDING_HEIGHT * 0.42, 0)
+        // From across the road and below roof level, so the building stands against the sky: our road front, the gate beside it and the shops of Block 2.
+        look([phone ? 12 : 34, 7, 104], Math.max(112, fitWidth(48)), phone ? -8 : -4.5, BUILDING_HEIGHT * 0.42, 0)
       } else if (mode.kind === 'floor') {
         c.minDistance = 16
         c.maxDistance = 150
@@ -115,33 +116,6 @@ function StaticShadows({ time }: { time: string }) {
     gl.shadowMap.needsUpdate = true
     invalidate()
   }, [gl, invalidate, time])
-  return null
-}
-
-/** Draws fewer pixels while the view moves if frames take long, and the sharp picture again once it rests. */
-function SteadyPixels({ sharp }: { sharp: number }) {
-  const { setDpr, invalidate } = useThree()
-  const speed = useRef(STEADY)
-  const last = useRef({ view: new THREE.Matrix4(), timer: 0 })
-  useEffect(() => {
-    const l = last.current
-    setDpr(sharp)
-    return () => window.clearTimeout(l.timer)
-  }, [sharp, setDpr])
-  useFrame(({ camera }, delta) => {
-    const l = last.current
-    if (l.view.equals(camera.matrixWorld)) return
-    l.view.copy(camera.matrixWorld)
-    speed.current = nextSharpness(speed.current, delta * 1000)
-    const { scale } = speed.current
-    if (scale === 1) return
-    setDpr(sharp * scale)
-    window.clearTimeout(l.timer)
-    l.timer = window.setTimeout(() => {
-      setDpr(sharp)
-      invalidate()
-    }, 250)
-  })
   return null
 }
 
@@ -250,7 +224,7 @@ export default function Scene({ mode, matches, onSelectFlat, onReady }: ScenePro
       flat={!lite}
       frameloop={prepared ? 'demand' : 'never'}
       dpr={budget.sharp}
-      camera={{ fov: FOV, near: 2, far: 1200, position: [30, 41, 104] }}
+      camera={{ fov: FOV, near: 2, far: 1200, position: [30, 22, 104] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onPointerMissed={() => setHover(null)}
       aria-label="3D view of the building. Use the floor buttons or the list of flats for keyboard access."

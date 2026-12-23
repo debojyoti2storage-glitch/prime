@@ -21,9 +21,9 @@ const COLORS = {
   selected: new THREE.Color('#4b3fd1'),
   muted: new THREE.Color('#e4e1da'),
   tint: {
-    available: new THREE.Color('#c6e6d0'),
-    'on-hold': new THREE.Color('#f6dfae'),
-    sold: new THREE.Color('#e2e2e2'),
+    available: new THREE.Color('#58c088'),
+    'on-hold': new THREE.Color('#edb448'),
+    sold: new THREE.Color('#cbc8c3'),
   } satisfies Record<Status, THREE.Color>,
   strong: {
     available: new THREE.Color('#3f9f6e'),
@@ -251,7 +251,7 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, painted =
       <instancedMesh ref={hoodsRef} args={[facade.hoodShape, facade.plaster, hoodBoxes.length]} castShadow receiveShadow />
       <instancedMesh ref={glassRef} args={[facade.paneShape, facade.glass, facade.boxes.panes.length]} receiveShadow />
       <instancedMesh ref={railsRef} args={[facade.railShape, undefined, facade.boxes.rails.length]}>
-        <meshStandardMaterial color="#2c2e31" roughness={0.45} metalness={0.4} />
+        {lite ? <meshLambertMaterial color="#2c2e31" /> : <meshStandardMaterial color="#2c2e31" roughness={0.45} metalness={0.4} />}
       </instancedMesh>
       {!lite && (
         <instancedMesh ref={pipesRef} args={[facade.pipeShape, undefined, pipeBoxes.length]} receiveShadow>

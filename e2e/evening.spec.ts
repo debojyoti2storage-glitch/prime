@@ -3,7 +3,8 @@ import { waitForScene } from './helpers'
 
 interface Hooks {
   time(): string
-  renderInfo(): { calls: number; geometries: number; textures: number }
+  refined(): boolean
+  renderInfo(): { calls: number; frame: number; geometries: number; textures: number }
 }
 const info = (page: Page) => page.evaluate(() => (window as unknown as { __scene: Hooks }).__scene.renderInfo())
 const time = (page: Page) => page.evaluate(() => (window as unknown as { __scene: Hooks }).__scene.time())
@@ -50,4 +51,21 @@ test('the 2D plan has no evening switch', async ({ page }) => {
   await page.goto('/flat/7C/plan')
   await expect(page.getByRole('img', { name: /Floor plan of flat 7C/ })).toBeVisible()
   await expect(evening(page)).toHaveCount(0)
+})
+
+test('full quality stops drawing once the picture is finished, by day and in the evening', async ({ page }) => {
+  const frame = () => page.evaluate(() => (window as unknown as { __scene: Hooks }).__scene.renderInfo().frame)
+  const finished = () => page.waitForFunction(() => (window as unknown as { __scene: Hooks }).__scene.refined(), null, { timeout: 40_000 })
+  await page.setViewportSize({ width: 420, height: 420 })
+  await page.goto('/flat/7C/inside?quality=full&still=3')
+  await waitForScene(page)
+  for (const button of [null, 'Evening light']) {
+    if (button) await page.getByRole('button', { name: button }).click()
+    await page.waitForTimeout(300)
+    await finished()
+    await page.waitForTimeout(500)
+    const before = await frame()
+    await page.waitForTimeout(1500)
+    expect(await frame()).toBe(before)
+  }
 })

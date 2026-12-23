@@ -32,7 +32,7 @@ function build(lite: boolean) {
   const ground = [
     { geometry: groundGeometry('land'), material: groundMaterial(maps[0]!, noise, GROUND_LOOKS.land, lite) },
     ...LAID.map((k, i) => ({ geometry: groundGeometry(k), material: groundMaterial(maps[i]!, noise, GROUND_LOOKS[k], lite) })),
-    { geometry: groundGeometry('water'), material: waterMaterial(noise) },
+    { geometry: groundGeometry('water'), material: waterMaterial(noise, lite) },
   ]
   const single = {
     site: site.build(),

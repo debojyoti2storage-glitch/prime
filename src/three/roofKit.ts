@@ -165,14 +165,12 @@ export class Kit {
 const LACQUER = 0.4
 
 /**
- * Lets a standard or physical material (with `vertexColors`) take its finish and lamplight from the mesh.
+ * Lets a standard, physical or, for the lighter look, Lambert material (with `vertexColors`) take its finish and lamplight from the mesh.
  * `sky` dims only the light of the sky, which has no shadows of its own under a building; sunlight is left alone.
  */
 export function kitLook(lamps: Dial, lite: boolean) {
   return {
-    roughness: 1,
-    // Without a sky to mirror, bare metal would be black.
-    metalness: lite ? 0.3 : 1,
+    ...(lite ? {} : { roughness: 1, metalness: 1 }),
     onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
       shader.uniforms.uKitLamps = lamps
       shader.vertexShader = shader.vertexShader
@@ -188,7 +186,9 @@ export function kitLook(lamps: Dial, lite: boolean) {
           #endif`)
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           irradiance *= vLook.w;
-          radiance *= vLook.w;
+          #ifdef RE_IndirectSpecular
+            radiance *= vLook.w;
+          #endif
           #ifdef USE_CLEARCOAT
             clearcoatRadiance *= vLook.w;
           #endif`)
@@ -196,3 +196,9 @@ export function kitLook(lamps: Dial, lite: boolean) {
     customProgramCacheKey: () => 'kit',
   }
 }
+
+/**
+ * The shadow material of one mesh, for meshes whose surface has a picture. The one Three.js shares between all meshes
+ * remembers the last picture, and would load it again after it was released.
+ */
+export const ownShadow = () => new THREE.MeshDepthMaterial()
