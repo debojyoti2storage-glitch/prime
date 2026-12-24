@@ -126,6 +126,21 @@
     stroke: #37352f;
     stroke-width: 1.4;
   }
+  .print .legal {
+    margin: 2mm 0 0;
+    padding: 1.5mm 0 0;
+    border-top: 0.2mm solid #b4b9bf;
+    font-size: 10px;
+  }
+  .print .legal p,
+  .print .print__end {
+    margin: 0;
+  }
+  .print__end {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+  }
 }
 
 /* Floor plan: light walls on the dark flat, dark walls everywhere else. */
