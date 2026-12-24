@@ -7,7 +7,7 @@ import { validateData } from '../src/data/validate'
 import { NO_FILTERS, activeFilters, budgetSteps, matchesFilters, matchesSearch, matchingIds, withFloor } from '../src/lib/filters'
 import { liveUnits } from '../src/lib/liveUnits'
 import { flatsFromParam, similarAvailable, toggled } from '../src/lib/shortlist'
-import { checkLead, cleanPhone, enquiryText, submitLead, whatsappLink, type Lead } from '../src/lib/enquiry'
+import { checkLead, cleanPhone, enquiryText, QUESTION_MAX, submitLead, whatsappLink, type Lead } from '../src/lib/enquiry'
 
 const LAKH = 100_000
 /** As staff see them, at a made-up rate. */
@@ -120,7 +120,7 @@ describe('shortlist and compare', () => {
 describe('enquiry', () => {
   const available = units.find((u) => u.status === 'available')!
   const sold = getUnit('7C')!
-  const good = { name: 'Test Buyer', phone: '98300 12345', visitDate: '', visitTime: 'any' as const, consent: true, flats: [available.id] }
+  const good = { name: 'Test Buyer', phone: '98300 12345', visitDate: '', visitTime: 'any' as const, question: '', consent: true, flats: [available.id] }
 
   it('names each flat, the block and its link', () => {
     const text = enquiryText([available], 'https://example.test')
@@ -161,7 +161,12 @@ describe('enquiry', () => {
     expect(checkLead({ ...good, visitDate: '2026-12-23' }, '2026-12-23')).toEqual({})
   })
 
-  const lead: Lead = { name: 'Test Buyer', phone: '+919830012345', visitDate: null, visitTime: 'any', flats: ['7A'], consent: true }
+  it('takes a question, but not a book', () => {
+    expect(checkLead({ ...good, question: 'Is there a lift?' }, '2026-12-23')).toEqual({})
+    expect(checkLead({ ...good, question: 'x'.repeat(QUESTION_MAX + 1) }, '2026-12-23')).toHaveProperty('question')
+  })
+
+  const lead: Lead = { name: 'Test Buyer', phone: '+919830012345', visitDate: null, visitTime: 'any', question: 'Is there a lift?', flats: ['7A'], consent: true }
 
   it('never claims to have sent anything in demo mode', async () => {
     const send = vi.fn()
@@ -171,11 +176,15 @@ describe('enquiry', () => {
 
   it('says sent only when the receiver confirms it', async () => {
     const url = 'https://example.test/leads'
-    const ok = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })))
+    const ok = vi.fn(() => Promise.resolve(new Response('{"ok":true}', { status: 200 })))
     expect(await submitLead(lead, url, ok)).toEqual({ sent: true })
     const [to, init] = ok.mock.calls[0] as unknown as [string, RequestInit]
     expect(to).toBe(url)
-    expect(JSON.parse(init.body as string)).toMatchObject({ phone: lead.phone, flats: ['7A'], consent: true })
+    expect(JSON.parse(init.body as string)).toMatchObject({ enquiry: { phone: lead.phone, flats: ['7A'], question: 'Is there a lift?', consent: true } })
+    // Google's scripts cannot answer the extra question browsers ask before sending JSON.
+    expect(init.headers).toBeUndefined()
+    for (const odd of ['{"ok":false}', '{}', '<html>Sign in</html>'])
+      expect(await submitLead(lead, url, () => Promise.resolve(new Response(odd, { status: 200 }))), odd).toEqual({ sent: false, reason: 'failed' })
     expect(await submitLead(lead, url, () => Promise.resolve(new Response('', { status: 500 })))).toEqual({ sent: false, reason: 'failed' })
     expect(await submitLead(lead, url, () => Promise.reject(new Error('offline')))).toEqual({ sent: false, reason: 'failed' })
   })

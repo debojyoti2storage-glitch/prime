@@ -5,12 +5,17 @@ import { ordinal } from './format'
 export const VISIT_TIMES = { any: 'Any time', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' } as const
 export type VisitTime = keyof typeof VISIT_TIMES
 
+/** Longest name and question that bookings/Code.gs accepts. */
+export const NAME_MAX = 100
+export const QUESTION_MAX = 1000
+
 export interface LeadForm {
   name: string
   phone: string
   /** yyyy-mm-dd, or empty for no visit date. */
   visitDate: string
   visitTime: VisitTime
+  question: string
   consent: boolean
   flats: string[]
 }
@@ -20,6 +25,7 @@ export interface Lead {
   phone: string
   visitDate: string | null
   visitTime: VisitTime
+  question: string
   consent: true
   flats: string[]
 }
@@ -36,10 +42,11 @@ export function cleanPhone(typed: string): string | null {
 }
 
 /** Messages for the fields that need fixing; empty when the form is ready. `today` is yyyy-mm-dd. */
-export function checkLead(f: LeadForm, today: string): Partial<Record<'name' | 'phone' | 'visitDate' | 'consent', string>> {
+export function checkLead(f: LeadForm, today: string): Partial<Record<'name' | 'phone' | 'question' | 'visitDate' | 'consent', string>> {
   return {
     ...(f.name.trim() ? {} : { name: 'Please enter your name.' }),
     ...(cleanPhone(f.phone) ? {} : { phone: 'Please enter a 10-digit mobile number, or a number with its country code.' }),
+    ...(f.question.trim().length > QUESTION_MAX ? { question: `Please keep your question under ${QUESTION_MAX} letters, or call us.` } : {}),
     ...(f.visitDate && f.visitDate < today ? { visitDate: 'Please choose today or a later date.' } : {}),
     ...(f.consent ? {} : { consent: 'Please tick this so that we may contact you.' }),
   }
@@ -61,23 +68,24 @@ export function whatsappLink(number: string | null, text: string): string | null
 }
 
 /**
- * The only way an enquiry leaves the site. Without an address in data/project.json nothing is sent,
- * and it reports success only when the receiver has confirmed it.
+ * The only way an enquiry leaves the site: to the script in bookings/Code.gs, which adds it to the company's sheet.
+ * Without an address nothing is sent, and it reports success only when the script has confirmed it.
  */
 export async function submitLead(
   lead: Lead,
-  endpoint: string | null = project.leads.endpoint,
+  endpoint: string | null,
   send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<LeadResult> {
   if (!endpoint) return { sent: false, reason: 'demo' }
   try {
     const res = await send(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...lead, project: `${project.name}, ${project.block}` }),
-      signal: AbortSignal.timeout(15_000),
+      // Sent as plain text: Google's scripts cannot answer the extra question browsers ask before sending JSON.
+      body: JSON.stringify({ enquiry: lead }),
+      signal: AbortSignal.timeout(25_000),
     })
-    return res.ok ? { sent: true } : { sent: false, reason: 'failed' }
+    const answer = res.ok ? ((await res.json()) as { ok?: boolean }) : null
+    return answer?.ok === true ? { sent: true } : { sent: false, reason: 'failed' }
   } catch {
     return { sent: false, reason: 'failed' }
   }

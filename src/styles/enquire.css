@@ -229,6 +229,7 @@
   font-weight: 600;
 }
 .field > input,
+.field > textarea,
 .field > select {
   display: block;
   width: 100%;
@@ -242,6 +243,12 @@
   font: inherit;
   /* Below 16px an iPhone zooms the page when a field is tapped. */
   font-size: 16px;
+}
+.field > textarea {
+  min-height: 92px;
+  padding: 11px 12px;
+  line-height: 1.45;
+  resize: vertical;
 }
 .field [aria-invalid='true'] {
   border-color: #b3261e;

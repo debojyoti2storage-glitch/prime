@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { bookingScript, fakeGoogle } from '../tests/fakeGoogle'
 
 /** Every address the page talks to, so a test can show that nothing left the site. */
 function watchRequests(page: Page) {
@@ -21,31 +22,58 @@ async function fillForm(page: Page) {
   await page.getByRole('checkbox').check()
 }
 
-test('demo mode says the enquiry was not sent, and nothing leaves the site', async ({ page }) => {
+test('an enquiry with a question reaches the sheet, and stays nowhere else', async ({ page }) => {
+  const google = fakeGoogle()
+  const script = bookingScript(google.env, 'not used', { '7A': 'Open', '7C': 'Booked' })
+  await page.route('https://bookings.test/exec', (route) => {
+    const body = route.request().postData()
+    return route.fulfill({
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: body ? script.doPost({ postData: { contents: body } }) : script.doGet(),
+    })
+  })
   const seen = watchRequests(page)
   await page.goto('/enquire?flats=7A,7C')
   await expect(page.getByRole('heading', { level: 1, name: 'Enquire about flats 7A and 7C' })).toBeVisible()
-  await expect(page.getByText('Demo: this form does not send anything yet')).toBeVisible()
-
+  await expect(page.getByText(/Demo/)).toHaveCount(0)
   await fillForm(page)
+  await page.getByLabel(/Your question/).fill('Is there a lift?')
   await page.getByRole('button', { name: 'Send enquiry' }).click()
 
-  const result = page.getByRole('region', { name: /Not sent: the enquiry form isn.t connected yet/ })
-  await expect(result).toBeVisible()
-  await expect(result).toContainText('Test Buyer')
-  await expect(result).toContainText('+919830012345')
-  await expect(result).toContainText('7A, 7C')
-  await expect(result.getByRole('link', { name: 'Call +91 84208 00555' })).toHaveAttribute('href', 'tel:+918420800555')
-  await expect(page.getByText(/thank you|has been sent/i)).toHaveCount(0)
-  await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer')
-
+  await expect(page.getByRole('heading', { name: 'Thank you, Test Buyer' })).toBeFocused()
+  const rows = google.sheets.get('Enquiries')!
+  expect(rows).toHaveLength(2)
+  expect(rows[1]!.slice(1)).toEqual(["'Test Buyer", "'+919830012345", "'7A, 7C", "'Is there a lift?", '', '', ''])
   const own = new URL(page.url()).host
-  // Reading the shared booking list is fine: a plain GET, with nothing about the visitor.
-  const read = (r: (typeof seen)[number]) => r.method === 'GET' && [own, 'bookings.test'].includes(r.host)
-  expect(seen.filter((r) => !read(r))).toEqual([])
+  expect([...new Set(seen.map((r) => r.host))].sort()).toEqual([own, 'bookings.test'].sort())
+  expect(seen.filter((r) => r.method === 'POST')).toHaveLength(1)
   const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
   expect(stored).not.toContain('Test Buyer')
   expect(stored).not.toContain('98300')
+})
+
+test('an enquiry that did not arrive is never called sent, and nothing typed is lost', async ({ page }) => {
+  await page.goto('/enquire?flats=7A')
+  await fillForm(page)
+  await page.getByLabel(/Your question/).fill('Is there a lift?')
+  await page.getByRole('button', { name: 'Send enquiry' }).click()
+  const result = page.getByRole('region', { name: 'Not sent' })
+  await expect(result).toBeVisible()
+  await expect(result.getByRole('link', { name: 'Call +91 84208 00555' })).toHaveAttribute('href', 'tel:+918420800555')
+  await expect(page.getByText(/thank you|has been sent/i)).toHaveCount(0)
+  await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer')
+  await expect(page.getByLabel(/Your question/)).toHaveValue('Is there a lift?')
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+})
+
+test('a visitor can ask a question from the building and from the list', async ({ page }) => {
+  for (const path of ['/list', '/']) {
+    await page.goto(path)
+    await page.getByRole('link', { name: 'Ask us a question' }).click()
+    await expect(page).toHaveURL(/\/enquire$/)
+    await expect(page.getByLabel(/Your question/)).toBeVisible()
+  }
 })
 
 test('missing answers are explained beside each field, and clear once fixed', async ({ page }) => {

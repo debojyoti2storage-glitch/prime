@@ -85,6 +85,11 @@ export function ExplorePage() {
               <span className="phone-only">Building</span>
             </Link>
           )}
+          {activeFloor === null && (
+            <Link className="btn btn--ghost" to="/enquire" aria-label="Ask us a question">
+              Ask <span className="wide-only">us</span>
+            </Link>
+          )}
           <Link className="btn btn--ghost" to="/list" aria-label="List of all flats">
             List <span className="wide-only">of all flats</span>
           </Link>

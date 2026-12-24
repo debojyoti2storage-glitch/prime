@@ -129,6 +129,35 @@ describe('the script behind the booking list', () => {
     expect(get().statuses['7A']).toBe('available')
   })
 
+  const enquiry = { name: 'Test Buyer', phone: '+919830012345', flats: ['7A', '99Z'], question: 'Is there a lift?', visitDate: '2027-01-05', visitTime: 'morning', consent: true }
+
+  it("keeps a customer's enquiry in a tab of its own, and tells nobody", () => {
+    expect(post({ enquiry })).toEqual({ ok: true })
+    const [titles, row] = google.sheets.get('Enquiries')!
+    expect(titles).toEqual(['When', 'Name', 'Phone', 'Flats', 'Question', 'Visit date', 'Time of day', 'Answered by'])
+    expect(row!.slice(1)).toEqual(["'Test Buyer", "'+919830012345", "'7A", "'Is there a lift?", "'2027-01-05", "'morning", ''])
+    expect(script.doGet()).not.toMatch(/Test Buyer|98300|lift/)
+  })
+
+  it('never lets an enquiry become a formula, or change a flat', () => {
+    expect(post({ enquiry: { ...enquiry, name: '=HACK()', question: '=IMPORTXML("https://bad.test")' }, flat: '7A', status: 'sold' })).toEqual({ ok: true })
+    const row = google.sheets.get('Enquiries')!.at(-1)!
+    expect(row.slice(1).filter(Boolean).every((v) => String(v).startsWith("'"))).toBe(true)
+    expect(get().statuses['7A']).toBe('available')
+  })
+
+  it('refuses an enquiry without name, phone or consent, or one that is far too long', () => {
+    for (const bad of [{ name: ' ' }, { name: 'x'.repeat(101) }, { phone: '12345' }, { consent: false }, { question: 'x'.repeat(1001) }, { flats: 'all' }])
+      expect(post({ enquiry: { ...enquiry, ...bad } }), JSON.stringify(bad).slice(0, 40)).toEqual({ ok: false, error: 'failed' })
+    expect(google.sheets.has('Enquiries')).toBe(false)
+  })
+
+  it('stops a flood of enquiries', () => {
+    for (let i = 0; i < 30; i++) expect(post({ enquiry })).toEqual({ ok: true })
+    expect(post({ enquiry })).toEqual({ ok: false, error: 'wait' })
+    expect(post({ password: 'pw', flat: '7A', status: 'sold' }).ok).toBe(true)
+  })
+
   it('stops listening for a while after ten wrong passwords', () => {
     for (let i = 0; i < 10; i++) expect(post({ password: `no${i}`, flat: '7A', status: 'sold' }).error).toBe('password')
     expect(post({ password: 'pw', flat: '7A', status: 'sold' })).toEqual({ ok: false, error: 'wait' })

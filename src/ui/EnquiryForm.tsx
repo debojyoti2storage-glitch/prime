@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { project } from '../data'
-import { checkLead, cleanPhone, submitLead, VISIT_TIMES, type Lead, type LeadForm, type VisitTime } from '../lib/enquiry'
+import { leadsUrl } from '../lib/env'
+import { checkLead, cleanPhone, NAME_MAX, submitLead, VISIT_TIMES, type Lead, type LeadForm, type VisitTime } from '../lib/enquiry'
 import { CallLinks } from './ContactButtons'
 
 type Answers = Omit<LeadForm, 'flats'>
 type Errors = ReturnType<typeof checkLead>
 
-const EMPTY: Answers = { name: '', phone: '', visitDate: '', visitTime: 'any', consent: false }
-const FIELD_ORDER = ['name', 'phone', 'visitDate', 'consent'] as const
+const EMPTY: Answers = { name: '', phone: '', visitDate: '', visitTime: 'any', question: '', consent: false }
+const FIELD_ORDER = ['name', 'phone', 'question', 'visitDate', 'consent'] as const
 
 /** Today as yyyy-mm-dd where the visitor is (toISOString would give the date in London). */
 function localToday(): string {
@@ -53,10 +54,10 @@ export function EnquiryForm({ flats, onSent }: { flats: string[]; onSent: (lead:
       return
     }
 
-    const lead: Lead = { ...answers, name: answers.name.trim(), phone, visitDate: answers.visitDate || null, consent: true, flats }
+    const lead: Lead = { ...answers, name: answers.name.trim(), question: answers.question.trim(), phone, visitDate: answers.visitDate || null, consent: true, flats }
     busy.current = true
     setSending(true)
-    const result = await submitLead(lead)
+    const result = await submitLead(lead, leadsUrl)
     busy.current = false
     setSending(false)
     if (result.sent) onSent(lead)
@@ -76,7 +77,7 @@ export function EnquiryForm({ flats, onSent }: { flats: string[]; onSent: (lead:
 
   return (
     <form ref={form} className="enquiry" noValidate onSubmit={(e) => void send(e)}>
-      {project.leads.endpoint === null && (
+      {leadsUrl === null && (
         <p className="notice">
           <strong>Demo: this form does not send anything yet.</strong> To reach us, please {project.contacts.whatsapp ? 'call or use WhatsApp' : 'call'}.
         </p>
@@ -91,6 +92,7 @@ export function EnquiryForm({ flats, onSent }: { flats: string[]; onSent: (lead:
             name="name"
             autoComplete="name"
             autoCapitalize="words"
+            maxLength={NAME_MAX}
             required
             readOnly={sending}
             value={answers.name}
@@ -114,6 +116,20 @@ export function EnquiryForm({ flats, onSent }: { flats: string[]; onSent: (lead:
             {...describe('phone')}
           />
           {message('phone')}
+        </div>
+        <div className="field field--wide">
+          <label htmlFor={`${uid}-q`}>Your question (optional)</label>
+          <textarea
+            id={`${uid}-q`}
+            name="question"
+            rows={3}
+            placeholder="For example: home loan, parking, when can I visit"
+            readOnly={sending}
+            value={answers.question}
+            onChange={(e) => change({ question: e.target.value })}
+            {...describe('question')}
+          />
+          {message('question')}
         </div>
         <div className="field">
           <label htmlFor={`${uid}-d`}>Preferred visit date (optional)</label>
@@ -193,6 +209,7 @@ function NotSent({ reason, lead }: { reason: 'demo' | 'failed'; lead: Lead }) {
             <Row name="Name">{lead.name}</Row>
             <Row name="Phone">{lead.phone}</Row>
             <Row name="Flats">{lead.flats.join(', ') || 'General enquiry'}</Row>
+            {lead.question && <Row name="Question">{lead.question}</Row>}
             <Row name="Visit">
               {lead.visitDate ? new Date(`${lead.visitDate}T00:00`).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : 'No date chosen'},{' '}
               {VISIT_TIMES[lead.visitTime].toLowerCase()}

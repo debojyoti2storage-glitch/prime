@@ -48,6 +48,9 @@ export function ListPage() {
         </div>
         <nav className="list-nav" aria-label="Views">
           <ShortlistLink />
+          <Link className="btn" to="/enquire" aria-label="Ask us a question">
+            Ask us
+          </Link>
           <Link className="btn" to="/">
             3D view
           </Link>

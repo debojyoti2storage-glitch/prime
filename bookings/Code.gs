@@ -1,6 +1,6 @@
 /**
- * Booking list of the flat website. It lives inside a Google Sheet: the website reads the statuses from it,
- * and staff change them with the password. Run "npm run staff-setup": it writes private/Code.gs, this script
+ * Booking list and enquiries of the flat website. It lives inside a Google Sheet: the website reads the statuses
+ * from it, staff change them with the password, and customers' enquiries are added to the tab "Enquiries". Run "npm run staff-setup": it writes private/Code.gs, this script
  * with the password and today's statuses filled in, ready to paste into Google.
  */
 var PASSWORD = '__PASSWORD__'
@@ -9,6 +9,7 @@ var TO_SITE = { open: 'available', available: 'available', 'on hold': 'on-hold',
 var TO_SHEET = { available: 'Open', 'on-hold': 'On hold', sold: 'Booked' }
 var MOST_WRONG = 10
 var WAIT_SECONDS = 600
+var MOST_ENQUIRIES = 30
 
 /** Anyone may read the statuses; there is nothing else in the answer. */
 function doGet() {
@@ -22,10 +23,11 @@ function doGet() {
   })
 }
 
-/** {"password": "...", "flat": "7C", "status": "sold"} */
+/** From staff {"password": "...", "flat": "7C", "status": "sold"}, from customers {"enquiry": {...}} */
 function doPost(e) {
   return locked_(function () {
     var ask = JSON.parse(e.postData.contents)
+    if (ask.enquiry) return enquire_(ask.enquiry)
     var cache = CacheService.getScriptCache()
     var wrong = Number(cache.get('wrong') || 0)
     if (wrong >= MOST_WRONG) return { ok: false, error: 'wait' }
@@ -47,6 +49,36 @@ function doPost(e) {
     }
     return { ok: false, error: 'failed' }
   })
+}
+
+/** Adds a customer's enquiry. Nothing the website asks for ever gives it back. */
+function enquire_(e) {
+  var cache = CacheService.getScriptCache()
+  var many = Number(cache.get('enquiries') || 0)
+  if (many >= MOST_ENQUIRIES) return { ok: false, error: 'wait' }
+  var name = short_(e.name, 100)
+  var question = short_(e.question || '', 1000)
+  var phone = String(e.phone)
+  var fits = name && question !== null && /^\+[1-9]\d{7,14}$/.test(phone) && e.consent === true && Array.isArray(e.flats)
+  if (!fits) return { ok: false, error: 'failed' }
+  var flats = e.flats.filter(function (id) { return START.hasOwnProperty(id) }).join(', ')
+  var day = /^\d{4}-\d\d-\d\d$/.test(e.visitDate) ? e.visitDate : ''
+  var time = ['morning', 'afternoon', 'evening'].indexOf(e.visitTime) >= 0 ? e.visitTime : ''
+  var titles = ['When', 'Name', 'Phone', 'Flats', 'Question', 'Visit date', 'Time of day', 'Answered by']
+  sheet_('Enquiries', titles).appendRow([new Date()].concat([name, phone, flats, question, day, time].map(text_), ['']))
+  SpreadsheetApp.flush()
+  cache.put('enquiries', String(many + 1), WAIT_SECONDS)
+  return { ok: true }
+}
+
+function short_(value, most) {
+  var s = String(value).trim()
+  return s.length <= most ? s : null
+}
+
+/** The mark in front keeps it as text: otherwise "=..." typed by a stranger would run as a formula. */
+function text_(s) {
+  return s ? "'" + s : ''
 }
 
 /** One request at a time, so two people saving together cannot undo each other. */
@@ -72,7 +104,7 @@ function sheet_(name, titles) {
   if (sheet) return sheet
   sheet = book.insertSheet(name)
   // As text: otherwise Google may read a flat name as a number or a time.
-  sheet.getRange(1, name === 'Flats' ? 1 : 2, 500, 1).setNumberFormat('@')
+  if (name !== 'Enquiries') sheet.getRange(1, name === 'Flats' ? 1 : 2, 500, 1).setNumberFormat('@')
   sheet.getRange(1, 1, 1, titles.length).setValues([titles])
   sheet.setFrozenRows(1)
   return sheet

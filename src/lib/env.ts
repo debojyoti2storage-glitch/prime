@@ -3,6 +3,9 @@ import { project } from '../data'
 /** Where the shared booking list is, or null while there is none. Browser tests name a list of their own. */
 export const bookingsUrl: string | null = (import.meta.env.VITE_BOOKINGS_URL as string | undefined) ?? project.bookings.endpoint
 
+/** Where the enquiry form sends to, or null in demo mode. */
+export const leadsUrl: string | null = (import.meta.env.VITE_BOOKINGS_URL as string | undefined) ?? project.leads.endpoint
+
 /** What the device can draw. Asked once, because opening a 3D context can take over a second. */
 let probed: { webgl: boolean; software: boolean } | undefined
 function graphics() {
