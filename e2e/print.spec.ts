@@ -34,7 +34,8 @@ test('print a 2 BHK from its details: four pages, the other 2 BHKs of the floor 
   for (const img of await page.locator('.print img').all()) expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(900)
   await expect(page.locator('.print')).toContainText('WBRERA registration')
   await expect(page.locator('.print')).not.toContainText('₹')
-  // The page number stands at the right edge, apart from the address.
+  // The page number stands at the right edge, apart from the address. Measured at the width of A4, as on paper.
+  await page.setViewportSize({ width: 1047, height: 720 })
   const [address, number] = await Promise.all([0, 1].map((i) => page.locator('.print__end').first().locator('span').nth(i).boundingBox()))
   expect(number!.x).toBeGreaterThan(address!.x + address!.width + 5)
   await page.emulateMedia({ media: null })
