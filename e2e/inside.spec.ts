@@ -22,6 +22,47 @@ test('see a flat from above, with room names and sizes', async ({ page }) => {
   expect(await calls(page)).toBeLessThan(150)
 })
 
+test('room names stand outside the flat, turn with it, and point into their rooms', async ({ page }) => {
+  const inner = { bed1: [2, 1.7], kitchen: [4.9, 1.2], bed2: [3, 4.85] } as const
+  await page.goto('/flat/7C/inside')
+  await waitForScene(page)
+  const look = () =>
+    page.evaluate((rooms) => {
+      const hooks = (window as unknown as { __scene: Hooks }).__scene
+      const tags = [...document.querySelectorAll<HTMLElement>('.room-tag')].map((el) => ({ name: el.innerText, box: el.getBoundingClientRect().toJSON() as DOMRect }))
+      // The two parts that make up a 2 BHK on the plan.
+      const parts = [[0.1, 0.1, 5.8, 6.3], [6, -1.9, 9.2, 4.7]].map(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => hooks.floorPos(x!, z!)))
+      const over = tags.filter(({ box }) =>
+        parts.some((shape) => {
+          const inside = (x: number, y: number) => new Set(shape.map((p, i) => Math.sign((shape[(i + 1) % 4]!.x - p.x) * (y - p.y) - (shape[(i + 1) % 4]!.y - p.y) * (x - p.x)))).size === 1
+          return [[box.left, box.top], [box.right, box.top], [box.left, box.bottom], [box.right, box.bottom], [box.x + box.width / 2, box.y + box.height / 2]].some(([x, y]) => inside(x!, y!))
+        }),
+      )
+      const covered = tags.filter((a, i) => tags.some((b, j) => i !== j && a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom))
+      const off = tags.filter(({ box }) => box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight)
+      const dots = [...document.querySelectorAll('.room-lines circle')].map((c) => ({ x: Number(c.getAttribute('cx')), y: Number(c.getAttribute('cy')) }))
+      const missed = Object.values(rooms).filter(([x, z]) => {
+        const p = hooks.floorPos(x, z)
+        return !dots.some((d) => Math.hypot(d.x - p.x, d.y - p.y) < 45)
+      })
+      return { bad: [over, covered, off].map((list) => list.map((t) => t.name)), missed, bedroom: tags.find((t) => t.name.startsWith('Bedroom\u00a01'))!.box }
+    }, inner)
+  const { width, height } = page.viewportSize()!
+  let last = await look()
+  for (let turn = 0; turn < 4; turn++) {
+    const now = await look()
+    expect(now.bad, `turn ${turn}`).toEqual([[], [], []])
+    expect(now.missed).toEqual([])
+    if (turn > 0) expect(Math.hypot(now.bedroom.x - last.bedroom.x, now.bedroom.y - last.bedroom.y)).toBeGreaterThan(20)
+    last = now
+    await page.mouse.move(width / 2, height / 2)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 + height / 8, height / 2, { steps: 3 })
+    await page.mouse.up()
+    await waitForScene(page)
+  }
+})
+
 test('walk through a flat: eye level, room buttons, balcony', async ({ page }) => {
   await page.goto('/flat/7C/walk')
   await waitForScene(page)

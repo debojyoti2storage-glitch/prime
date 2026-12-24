@@ -10,6 +10,8 @@ import { LOOKS, sunDirection } from '../lib/daylight'
 import { needsLiteGraphics, prefersReducedMotion } from '../lib/env'
 import { formatRoomSize } from '../lib/format'
 import { roomRect, transformPoint, transformRect } from '../lib/geometry'
+import { shell } from '../lib/interior'
+import { fitScale, lineStart, placeTags, tagSides, type Point } from '../lib/roomTags'
 import { roomAt } from '../lib/walk'
 import { useUi } from '../state/store'
 import { useWalk } from '../state/walk'
@@ -30,11 +32,53 @@ type LabelRefs = React.RefObject<Map<string, HTMLElement>>
 const NONE = new Set<string>()
 const FOV = 34
 
+const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+
+/** The flat with cupboard bays and ducts, which stick out of it. */
+function outerEdge(unit: Unit) {
+  const slot = getSlot(unit.position)
+  const parts = shell(getType(unit.type)).map((r) => rectToWorld(transformRect(slot, r)))
+  return {
+    minX: Math.min(...parts.map((b) => b.cx - b.w / 2)),
+    maxX: Math.max(...parts.map((b) => b.cx + b.w / 2)),
+    minZ: Math.min(...parts.map((b) => b.cz - b.d / 2)),
+    maxZ: Math.max(...parts.map((b) => b.cz + b.d / 2)),
+  }
+}
+
+/** The part of the screen that the buttons and the legal line leave free, and the space between flat and names. */
+function freeView({ width, height }: { width: number; height: number }) {
+  const narrow = width < height
+  return { left: 6, right: width - 6, top: narrow ? 168 : 126, bottom: height - (narrow ? 64 : 68), gap: narrow ? 8 : 16 }
+}
+
+/** How far away the camera stands to show a metre `scale` pixels long, with some room for the nearer walls. */
+const distanceFor = (scale: number, height: number) => height / 2 / TAN / scale + 1.5
+
 function DollhouseCamera({ unit }: { unit: Unit }) {
   const ref = useRef<CameraControls>(null)
   const { camera, size, invalidate } = useThree()
   const box = unitBoxes[units.indexOf(unit)]!
   const narrow = size.width < size.height
+  const fit = useMemo(() => {
+    const edge = outerEdge(unit)
+    const flat = { w: edge.maxX - edge.minX, h: edge.maxZ - edge.minZ }
+    const view = freeView(size)
+    const room = { w: (view.right - view.left) * (narrow ? 1 : 0.8), h: Math.max(view.bottom - view.top, size.height * 0.62) }
+    const tag = size.width <= 700 ? { w: 64, h: 50 } : { w: 106, h: 42 }
+    return (turn: number) => fitScale({ flat, turn, tag, gap: view.gap, room })
+  }, [unit, size, narrow])
+  // A turned flat needs more width or height: step back a little, so that it and its names stay on the screen.
+  useFrame(() => {
+    const c = ref.current
+    if (!c) return
+    const first = fit(narrow && box.w > box.d * 1.3 ? Math.PI / 2 : 0)
+    const cam = camera as THREE.PerspectiveCamera
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(TAN / Math.min(1, fit(c.azimuthAngle) / first)))
+    if (Math.abs(fov - cam.fov) < 0.01) return
+    cam.fov = fov
+    cam.updateProjectionMatrix()
+  })
   useEffect(() => {
     const c = ref.current
     if (!c) return
@@ -46,12 +90,7 @@ function DollhouseCamera({ unit }: { unit: Unit }) {
     const y = elevation(unit.floor)
     // Look from below the drawing, so left and right match the 2D plan. On a phone, turn a long flat upright.
     const upright = narrow && box.w > box.d * 1.3
-    const across = (upright ? box.d : box.w) + 1.2
-    const deep = (upright ? box.w : box.d) + 1.2
-    const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-    // Room for the buttons above.
-    const usable = narrow ? 0.62 : 0.74
-    const dist = Math.max(across / 2 / (tan * (size.width / size.height)) / (narrow ? 1 : 0.8), deep / 2 / tan / usable) + 1.5
+    const dist = distanceFor(fit(upright ? Math.PI / 2 : 0), size.height)
     const dir = new THREE.Vector3(0, 1, narrow ? 0.34 : 0.5).setLength(dist)
     if (upright) dir.set(dir.z, dir.y, 0)
     c.minDistance = 5
@@ -61,7 +100,7 @@ function DollhouseCamera({ unit }: { unit: Unit }) {
     void c.setLookAt(box.cx + dir.x, y + dir.y, box.cz + dir.z, box.cx, y, box.cz, false)
     void c.setFocalOffset(0, narrow ? -1.3 : -0.7, 0, false)
     invalidate()
-  }, [unit, box, camera, narrow, size, invalidate])
+  }, [unit, box, camera, narrow, size, fit, invalidate])
   return <CameraControls ref={ref} makeDefault smoothTime={prefersReducedMotion() ? 0 : 0.25} draggingSmoothTime={0.1} dollyToCursor />
 }
 
@@ -160,48 +199,94 @@ function EveningFrame() {
   return null
 }
 
-/** Keeps the room names over their rooms while the dollhouse turns. */
+/** Keeps the room names standing around the flat, each with a line to its room, while the dollhouse turns. */
 function RoomLabelTracker({ unit, labels }: { unit: Unit; labels: LabelRefs }) {
   const redraw = useThree((s) => s.invalidate)
-  const v = useRef(new THREE.Vector3())
   const spots = useMemo(() => {
     const slot = getSlot(unit.position)
-    return getType(unit.type).rooms.map((r) => ({ id: r.id, box: rectToWorld(transformRect(slot, roomRect(r))) }))
+    const rooms = getType(unit.type)
+      .rooms.filter((r) => r.kind !== 'passage')
+      .map((r) => {
+        const box = rectToWorld(transformRect(slot, roomRect(r)))
+        return { id: r.id, x: box.cx, z: box.cz }
+      })
+    const edge = outerEdge(unit)
+    return { sides: tagSides(rooms, edge), edge }
   }, [unit])
-  useEffect(() => redraw(), [spots, redraw])
+  useEffect(() => {
+    redraw()
+    // The names get their real width when the site's own letters have loaded.
+    void document.fonts.ready.then(() => redraw())
+  }, [spots, redraw])
   useFrame(({ camera, size }) => {
-    for (const { id, box } of spots) {
+    const v = new THREE.Vector3()
+    let behind = false
+    const screen = (x: number, y: number, z: number) => {
+      v.set(x, elevation(unit.floor) + y, z).project(camera)
+      behind ||= v.z >= 1
+      return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height }
+    }
+    const { minX, maxX, minZ, maxZ } = spots.edge
+    const outline = [minX, maxX].flatMap((x) => [minZ, maxZ].flatMap((z) => [screen(x, 0, z), screen(x, CUT, z)]))
+    const sides = spots.sides.map((s) => ({
+      wall: [screen(s.wall[0].x, 0, s.wall[0].z), screen(s.wall[1].x, 0, s.wall[1].z)] as [Point, Point],
+      rooms: s.rooms.map((r) => ({ id: r.id, at: screen(r.x, CUT * 0.7, r.z) })),
+    }))
+    const all = sides.flatMap((s) => s.rooms)
+    const sizes = new Map(all.map(({ id }) => [id, { w: labels.current.get(id)?.offsetWidth ?? 0, h: labels.current.get(id)?.offsetHeight ?? 0 }]))
+    const tag = { w: Math.max(...[...sizes.values()].map((s) => s.w)), h: Math.max(...[...sizes.values()].map((s) => s.h)) }
+    const view = freeView(size)
+    const places = placeTags({ outline, sides, tag, gap: view.gap, view })
+    for (const { id, at } of all) {
       const el = labels.current.get(id)
-      if (!el) continue
-      v.current.set(box.cx, elevation(unit.floor) + CUT * 0.7, box.cz).project(camera)
-      el.style.transform = `translate(-50%, -50%) translate(${(((v.current.x + 1) / 2) * size.width).toFixed(1)}px, ${(((1 - v.current.y) / 2) * size.height).toFixed(1)}px)`
-      el.style.visibility = v.current.z < 1 ? 'visible' : 'hidden'
+      const line = labels.current.get(`${id}/line`)
+      const place = places.get(id)!
+      // Zoomed in, only the rooms on the screen keep their names.
+      const shown = !behind && at.x > 0 && at.x < size.width && at.y > 0 && at.y < size.height
+      for (const part of [el, line]) if (part) part.style.visibility = shown ? 'visible' : 'hidden'
+      if (!shown || !el || !line) continue
+      el.style.transform = `translate(-50%, -50%) translate(${place.x.toFixed(1)}px, ${place.y.toFixed(1)}px)`
+      const from = lineStart(place, sizes.get(id)!, at)
+      for (const part of line.children) {
+        if (part.tagName === 'circle') {
+          part.setAttribute('cx', at.x.toFixed(1))
+          part.setAttribute('cy', at.y.toFixed(1))
+        } else part.setAttribute('d', `M${from.x.toFixed(1)} ${from.y.toFixed(1)}L${at.x.toFixed(1)} ${at.y.toFixed(1)}`)
+      }
     }
   })
   return null
 }
 
 function RoomLabels({ unit, labels }: { unit: Unit; labels: LabelRefs }) {
+  const rooms = getType(unit.type).rooms.filter((r) => r.kind !== 'passage')
+  const keep = (key: string) => (el: HTMLElement | SVGElement | null) => {
+    if (el) labels.current.set(key, el as HTMLElement)
+    return () => {
+      labels.current.delete(key)
+    }
+  }
   return (
-    <ul className="room-tags" aria-label={`Rooms in flat ${unit.id}`}>
-      {getType(unit.type)
-        .rooms.filter((r) => r.kind !== 'passage')
-        .map((r) => (
-          <li
-            key={r.id}
-            className={`room-tag room-tag--${r.kind}`}
-            ref={(el) => {
-              if (el) labels.current.set(r.id, el)
-              return () => {
-                labels.current.delete(r.id)
-              }
-            }}
-          >
-            <strong>{r.name}</strong>
-            <span>{formatRoomSize(r.w, r.d)}</span>
+    <>
+      <svg className="room-lines" aria-hidden="true">
+        {rooms.map((r) => (
+          <g key={r.id} ref={keep(`${r.id}/line`)}>
+            <path className="room-lines__edge" />
+            <path className="room-lines__line" />
+            <circle r="3.5" />
+          </g>
+        ))}
+      </svg>
+      <ul className="room-tags" aria-label={`Rooms in flat ${unit.id}`}>
+        {rooms.map((r) => (
+          <li key={r.id} className={`room-tag room-tag--${r.kind}`} ref={keep(r.id)}>
+            {/* On a phone the lines break after "/" and "×" only. */}
+            <strong>{r.name.replace(/([^/]) /g, '$1\u00a0')}</strong>
+            <span>{formatRoomSize(r.w, r.d).replace(/([^×]) /g, '$1\u00a0')}</span>
           </li>
         ))}
-    </ul>
+      </ul>
+    </>
   )
 }
 
@@ -273,6 +358,8 @@ export default function InsideScene({ unit: { id }, view }: { unit: Unit; view: 
       >
         {walking ? <Sky time={time} /> : <color attach="background" args={[evening ? '#2b2f3f' : '#ece8df']} />}
         {walking && <fog attach="fog" args={[look.horizon, 190, 640]} />}
+        {/* The ground melts into the background, so that its edge never shows. */}
+        {!walking && <fog attach="fog" args={[evening ? '#2b2f3f' : '#ece8df', 60, 160]} />}
         {!lite && <SoftLight intensity={(walking ? 0.5 : 0.45) * (evening ? 0.35 : 1)} />}
         {evening ? (
           <hemisphereLight ref={skyRef} args={[look.skyLight, look.groundLight, look.ambient]} />
@@ -307,7 +394,7 @@ export default function InsideScene({ unit: { id }, view }: { unit: Unit; view: 
         ) : (
           <>
             <mesh rotation-x={-Math.PI / 2} position={[box.cx, elevation(unit.floor) - 0.26, box.cz]} receiveShadow>
-              <circleGeometry args={[60, 48]} />
+              <circleGeometry args={[170, 64]} />
               <meshStandardMaterial color={evening ? '#8d93ad' : '#ece7dd'} roughness={1} />
             </mesh>
             <DollhouseCamera unit={unit} />

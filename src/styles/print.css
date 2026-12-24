@@ -1,0 +1,193 @@
+/* Four A4 pages about one flat. Hidden on the screen; on paper they are all there is. */
+.print {
+  display: none;
+}
+@page {
+  size: A4 landscape;
+  margin: 9mm;
+}
+@media print {
+  html,
+  body {
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  body:has(> .print) > :not(.print) {
+    display: none !important;
+  }
+  .print {
+    display: block;
+    color: #1f2328;
+    font-size: 11px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print__page {
+    display: flex;
+    flex-direction: column;
+    height: 190mm;
+    break-inside: avoid;
+    overflow: hidden;
+  }
+  .print__page + .print__page {
+    break-before: page;
+  }
+  .print header {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 2mm;
+    border-bottom: 0.4mm solid #1f2328;
+  }
+  .print header div:last-child {
+    text-align: right;
+  }
+  .print header strong,
+  .print header span {
+    display: block;
+  }
+  .print header strong {
+    font: 600 18px var(--serif);
+  }
+  .print h2 {
+    margin: 2.5mm 0;
+    font: 600 15px var(--sans);
+  }
+  .print__body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .print__body > img,
+  .print__body > .plan {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+  }
+  .print .plan__name {
+    font-size: 24px;
+  }
+  .print .plan__size {
+    display: inline;
+    font-size: 18px;
+  }
+  .print .compass {
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 16mm;
+    height: 16mm;
+    box-shadow: none;
+    border: 0.2mm solid #b4b9bf;
+  }
+  .print__floor {
+    display: flex;
+    gap: 14mm;
+    justify-content: center;
+    height: 100%;
+  }
+  .print__floor .floor-plan {
+    height: 100%;
+    width: auto;
+  }
+  .print__key {
+    position: relative;
+    width: 82mm;
+    padding-top: 22mm;
+    font-size: 14px;
+  }
+  .print .print__key .compass {
+    inset: 0 auto auto 0;
+  }
+  .print__key p {
+    display: flex;
+    gap: 3mm;
+    margin: 0 0 4mm;
+  }
+  .print__key i {
+    flex: none;
+    width: 6mm;
+    height: 6mm;
+    border: 0.4mm solid #37352f;
+  }
+  .print__key .is-this {
+    background: #33363b;
+  }
+  .print__key .is-same {
+    background: #c6c9cd;
+  }
+  .print__key p > svg {
+    flex: none;
+    width: 6mm;
+    height: 6mm;
+    fill: none;
+    stroke: #37352f;
+    stroke-width: 1.4;
+  }
+}
+
+/* Floor plan: light walls on the dark flat, dark walls everywhere else. */
+.floor-plan {
+  --fill: #fff;
+  --line: #26282c;
+}
+.floor-plan__flat--same {
+  --fill: #c6c9cd;
+}
+.floor-plan__flat--this {
+  --fill: #33363b;
+  --line: #fff;
+}
+.floor-plan__edge {
+  fill: none;
+  stroke: #26282c;
+  stroke-width: 12;
+}
+/* The thin line in the same colour closes hairlines between the parts. */
+.floor-plan__fill {
+  fill: var(--fill);
+  stroke: var(--fill);
+  stroke-width: 2;
+}
+.floor-plan__wall {
+  fill: var(--line);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.floor-plan__pane {
+  fill: var(--fill);
+  stroke: var(--line);
+  stroke-width: 3;
+}
+.floor-plan__line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+}
+.floor-plan__marked {
+  fill: #fff;
+  stroke: var(--line);
+  stroke-width: 6;
+}
+.floor-plan text {
+  font: 700 90px var(--sans);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  fill: var(--line);
+}
+.floor-plan .floor-plan__kind {
+  font-size: 58px;
+  font-weight: 600;
+}
+.floor-plan .floor-plan__mark {
+  font-size: 58px;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 18;
+}
+.floor-plan .floor-plan__small {
+  font-size: 38px;
+  font-weight: 500;
+}

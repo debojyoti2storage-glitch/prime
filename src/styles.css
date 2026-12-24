@@ -223,7 +223,29 @@ h2 {
   font-size: 12.5px;
   color: var(--ink-2);
 }
+.print-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+.print-btn[aria-busy='true'] {
+  opacity: 0.5;
+}
+.print-btn__note:empty {
+  display: none;
+}
+.topbar .print-btn__note {
+  align-self: center;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+}
 .topbar__nav {
+  margin-left: auto;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -825,6 +847,31 @@ h2 {
   overflow: hidden;
   pointer-events: none;
 }
+.room-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.room-lines g {
+  visibility: hidden;
+}
+.room-lines path {
+  fill: none;
+  stroke: #1c1f24;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.room-lines .room-lines__edge {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 4;
+}
+.room-lines circle {
+  fill: #1c1f24;
+  stroke: #fff;
+  stroke-width: 2;
+}
 .room-tag {
   position: absolute;
   top: 0;
@@ -1050,8 +1097,14 @@ h2 {
     bottom: calc(62px + env(safe-area-inset-bottom));
   }
   .room-tag {
-    padding: 2px 6px;
+    /* Two short lines instead of one long one, to leave more of the screen to the flat. */
+    width: min-content;
+    min-width: 58px;
+    padding: 2px 5px;
     font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
   }
   .room-tag strong {
     font-size: 11px;

@@ -14,6 +14,7 @@ import { Compass } from '../ui/Compass'
 import { FittingsNote, FurnishSwitch } from '../ui/FurnishSwitch'
 import { FlatPlan } from '../ui/FlatPlan'
 import { LegalNote } from '../ui/LegalNote'
+import { PrintButton } from '../ui/PrintButton'
 import { SaveButton } from '../ui/SaveButton'
 import { SceneBoundary } from '../ui/SceneBoundary'
 import { StatusBadge } from '../ui/StatusBadge'
@@ -64,6 +65,7 @@ export function InsidePage() {
             <span className="wide-only"> · {formatSqft(unit.carpetArea)} carpet</span>
           </span>
         </Link>
+        <PrintButton key={unit.id} id={unit.id} />
         <nav className="topbar__nav" aria-label="Views">
           <Compass plan={shown === 'plan'} />
           <span className="wide-only inside__status">

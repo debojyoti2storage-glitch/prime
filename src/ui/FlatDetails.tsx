@@ -9,6 +9,7 @@ import { BookingPanel, StaleNote } from './Booking'
 import { ContactButtons } from './ContactButtons'
 import { OfferNote } from './OfferNote'
 import { Price } from './Price'
+import { PrintButton } from './PrintButton'
 import { SaveButton } from './SaveButton'
 import { ShareButton } from './ShareButton'
 import { SampleTag, StatusBadge } from './StatusBadge'
@@ -27,6 +28,7 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
         <H className="flat-details__title">
           Flat {unit.id} <span className="muted">· {typeLabel(unit)}</span>
         </H>
+        <PrintButton key={unit.id} id={unit.id} />
         <StatusBadge status={unit.status} />
       </div>
       <p className="flat-details__sub">
