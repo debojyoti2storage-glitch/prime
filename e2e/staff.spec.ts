@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { bookingScript, fakeGoogle } from '../tests/fakeGoogle'
+import { waitForScene } from './helpers'
 
 // The password is not in the project, so elsewhere than on the owner's computer these tests are skipped.
 const FILE = 'private/staff.json'
@@ -115,4 +116,16 @@ test('says so when the newest availability cannot be loaded', async ({ page }) =
   await page.route('https://bookings.test/exec', (route) => route.abort())
   await page.goto('/list')
   await expect(page.getByText('latest availability could not be loaded')).toBeVisible()
+})
+
+test('a flat opens in 3D after prices and statuses have come in', async ({ page }) => {
+  await bookingList()(page)
+  await page.goto('/list')
+  await signIn(page)
+  await expect(row(page, '7F')).toContainText(RUPEES)
+  await row(page, '7F').getByRole('link').click()
+  await page.getByRole('link', { name: 'See inside' }).click()
+  await expect(page).toHaveURL(/\/flat\/7F\/inside$/)
+  await waitForScene(page)
+  await expect(page.getByRole('list', { name: 'Rooms in flat 7F' }).getByRole('listitem')).toHaveCount(7)
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { floorPlate, project, units } from '../src/data'
-import { bearingToWorld, sideFacing } from '../src/lib/compass'
+import { bearingToWorld, compassPoint, sideFacing, worldToBearing } from '../src/lib/compass'
 import projectJson from '../data/project.json'
 import unitTypes from '../data/unit-types.json'
 import unitsJson from '../data/units.json'
@@ -32,6 +32,14 @@ describe('compass directions', () => {
     const west = bearingToWorld(270, 130)
     expect(west[0]).toBeLessThan(0)
     expect(west[1]).toBeLessThan(0)
+  })
+
+  it('reads the direction of the view back as a bearing, all the way round', () => {
+    for (let bearing = 0; bearing < 360; bearing += 7) {
+      const [x, z] = bearingToWorld(bearing, 130)
+      expect(worldToBearing(x, z, 130), `${bearing}`).toBeCloseTo(bearing)
+    }
+    expect([359, 0, 22, 23, 130, 310].map(compassPoint)).toEqual(['N', 'N', 'N', 'NE', 'SE', 'NW'])
   })
 
   it('a flat with the wrong direction is reported with a readable error', () => {

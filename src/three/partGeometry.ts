@@ -8,7 +8,7 @@ import { TILE_TOP, fillRects, type Material, type Part } from '../lib/interior'
 const COLOURS: Partial<Record<Material, string>> = {
   wall: '#f4efe5', cap: '#4a4742', slab: '#cfc9bd', ceiling: '#fbf9f4', cove: '#eadfce', plate: '#f6f5f1', fan: '#4a3327',
   frame: '#33251f', curtain: '#a8937c', railing: '#26282b',
-  wood: '#a87b54', darkWood: '#523727', cupboard: '#e4dccd', kitchenAccent: '#a4552f', granite: '#1c1d20', metal: '#b4b7ba', steel: '#d4d7d9',
+  wood: '#a87b54', oak: '#d6a26c', bronze: '#6e5a45', darkWood: '#523727', cupboard: '#e4dccd', kitchenAccent: '#a4552f', granite: '#1c1d20', metal: '#b4b7ba', steel: '#d4d7d9',
   black: '#1b1c1f', screen: '#0c0e12', ceramic: '#fafaf8', tray: '#cfd2d0',
   sofa: '#8b7f73', sofaLight: '#a09488', cushion: '#e2d6c1', accent: '#c07a3c',
   linen: '#f7f3ec', bedspread: '#6f8798', throw: '#b98a62', towel: '#7f9ea0', pot: '#d9cbb8', soil: '#4a382b', leaf: '#4c7a45', leafLight: '#79a158',
@@ -21,8 +21,8 @@ export type Bucket =
 
 const OF: Partial<Record<Material, Bucket>> = {
   wall: 'wall', ceiling: 'wall', cove: 'wall',
-  wood: 'grain', darkWood: 'grain',
-  metal: 'metal', steel: 'metal',
+  wood: 'grain', darkWood: 'grain', oak: 'grain',
+  metal: 'metal', steel: 'metal', bronze: 'metal',
   granite: 'gloss', ceramic: 'gloss', cupboard: 'gloss', kitchenAccent: 'gloss', screen: 'gloss', plate: 'gloss', tray: 'gloss', pot: 'gloss', fan: 'gloss', frame: 'gloss',
   sofa: 'fabric', sofaLight: 'fabric', cushion: 'fabric', accent: 'fabric', linen: 'fabric', bedspread: 'fabric', throw: 'fabric', towel: 'fabric', curtain: 'fabric',
   glass: 'glass', glow: 'glow', mirror: 'mirror', marble: 'marble', plank: 'plank', wallTile: 'wallTile', splash: 'splash', door: 'door', art: 'art', rug: 'rug',
@@ -81,7 +81,7 @@ function patternAt(p: THREE.Vector3, n: THREE.Vector3, size: Size, grain: boolea
 const FIT = [[0, 0], [1, 0], [1, 1], [0, 1]] as const
 /** Materials whose picture is stretched over the whole face instead of repeating. */
 const WHOLE = new Set<Material>(['door', 'art'])
-const isGrain = (m: Material) => m === 'wood' || m === 'darkWood'
+const isGrain = (m: Material) => m === 'wood' || m === 'darkWood' || m === 'oak'
 
 function addBox(b: Builder, p: Part, colour: THREE.Color) {
   const cx = p.x + p.w / 2

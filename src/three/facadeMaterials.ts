@@ -11,6 +11,7 @@ const PAINT = {
   warm: '#e9dfd1',
   tile: '#a3998c',
   cooler: '#e9e8e3',
+  oak: '#c48f5b',
 }
 
 const rgb = (hex: string) => {
@@ -116,6 +117,7 @@ const plasterPaint = /* glsl */ `
       : finish == F_COOLER ? P_COOLER
       : finish == F_FIELD ? P_FIELD
       : finish == F_RECESS ? P_BAND * 0.8
+      : finish == F_DOOR ? P_OAK
       : P_WHITE;
     bool satin = paint == P_VIOLET;
     if (finish == F_TILE) paint *= 1.0 - 0.25 * (1.0 - between(mod(vAt.x, 0.6), 0.008, 0.592) * between(mod(vAt.z, 0.6), 0.008, 0.592));
@@ -123,6 +125,13 @@ const plasterPaint = /* glsl */ `
       // Round fan behind a grille on the long side.
       float r = length(vec2(side.x > 0.6 ? vLocal.z : vLocal.x, vLocal.y) - vec2(-0.12, 0.0));
       paint *= mix(1.0, 0.24 + 0.2 * step(0.5, fract(r * 26.0)), 1.0 - smoothstep(0.215, 0.225, r));
+    }
+    if (finish == F_DOOR && upright) {
+      // Sideways grain between two thin steel lines, and a darker frame.
+      float across = abs(side.x > 0.6 ? vLocal.z : vLocal.x);
+      paint *= 0.93 + 0.1 * step(across, 0.23) * sin(h * 190.0) * sin(h * 47.0);
+      paint = mix(paint, vec3(0.62), between(across, 0.225, 0.24));
+      paint *= 1.0 - 0.25 * step(0.385, across);
     }
     vec3 worn = texture2D(uPlaster, vec2(flatAt.x / 6.0, flatAt.y / 11.0)).rgb;
     float shade = 1.0 + (worn.g - 0.5) * 0.16;

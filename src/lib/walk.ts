@@ -169,18 +169,23 @@ export function viewpoint(type: UnitType, roomId: string, furnished = true): Vec
   const nav = navFor(type, furnished)
   const room = type.rooms.find((r) => r.id === roomId)!
   const centre = { x: room.x + room.w / 2, z: room.z + room.d / 2 }
-  const balcony = room.kind === 'verandah' ? type.balconies[0] : undefined
-  if (balcony) {
-    const dir = { '-x': { x: -1, z: 0 }, '+x': { x: 1, z: 0 }, '-z': { x: 0, z: -1 }, '+z': { x: 0, z: 1 } }[balcony.faces]
+  const balcony = type.balconies[0]
+  const out = balcony && { '-x': { x: -1, z: 0 }, '+x': { x: 1, z: 0 }, '-z': { x: 0, z: -1 }, '+z': { x: 0, z: 1 } }[balcony.faces]
+  if (balcony && out && room.kind === 'verandah') {
+    const dir = out
     const rail = { x: balcony.x + balcony.w / 2 - dir.x * 0.85, z: balcony.z + balcony.d / 2 - dir.z * 0.85 }
     return { ...cellCentre(nav, nearestOpen(nav, rail)), dir }
   }
+  // The room with the balcony door is seen from the far side, looking towards it.
+  const outside = type.rooms.find((r) => r.kind === 'verandah')?.id
+  const leads = out && type.doors.some((d) => d.connects.includes(roomId) && d.connects.includes(outside ?? ''))
   let best = cellCentre(nav, nearestOpen(nav, centre))
   let far = 0
   for (let i = 0; i < nav.open.length; i++) {
     if (!nav.open[i]) continue
     const c = cellCentre(nav, i)
     const distance = Math.hypot(c.x - centre.x, c.z - centre.z)
+    if (leads && (centre.x - c.x) * out.x + (centre.z - c.z) * out.z <= 0) continue
     if (distance > far && roomAt([room], c)) {
       far = distance
       best = c

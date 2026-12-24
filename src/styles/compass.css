@@ -1,0 +1,66 @@
+/* ---------- compass: turns with the 3D view */
+.compass {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.compass svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.compass text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: var(--sans);
+  font-weight: 700;
+}
+.compass__letter {
+  fill: var(--ink-2);
+  font-size: 17px;
+}
+.compass__letter--north {
+  fill: #c4302b;
+  font-size: 20px;
+}
+.compass__point {
+  fill: var(--ink);
+  font-size: 22px;
+}
+.compass__mark {
+  fill: var(--accent);
+}
+.compass__tick {
+  stroke: #b9b1a3;
+  stroke-width: 3;
+}
+/* Inside a flat the view buttons fill the top, so it stands under the flat's name. */
+.inside .compass {
+  position: absolute;
+  top: 68px;
+  left: 0;
+}
+@media (max-width: 700px) {
+  .compass,
+  .inside .compass {
+    position: absolute;
+    top: 54px;
+    right: 0;
+    left: auto;
+    width: 52px;
+    height: 52px;
+  }
+  .inside .compass {
+    top: 111px;
+  }
+}
+/* A phone on its side: the furniture switch already stands on the left. */
+@media (max-height: 480px) and (min-width: 701px) {
+  .inside .compass {
+    left: auto;
+    right: 0;
+  }
+}

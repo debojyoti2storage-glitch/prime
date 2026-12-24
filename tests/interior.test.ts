@@ -66,6 +66,28 @@ describe('interior model', () => {
   })
 })
 
+describe('the wall to the balcony', () => {
+  it.each(types)('$id: has one single door with a window beside it, as on the photos of the site', (type) => {
+    const doors = type.doors.filter((d) => d.connects.includes('verandah'))
+    expect(doors).toHaveLength(1)
+    const door = doors[0]!
+    expect(door.width).toBeCloseTo(0.9)
+    const room = door.connects.find((r) => r !== 'verandah')!
+    const outer = type.balconies[0]!.faces
+    const window = type.windows.find((w) => w.room === room && w.id.endsWith('-verandah'))!
+    expect(window.faces).toBe(outer)
+    expect(window.wallAxis).toBe(door.wallAxis)
+    // Solid wall between the two, from the floor to the ceiling.
+    const runX = door.wallAxis === 'x'
+    const [a, b] = [door, window].map((o) => (runX ? { from: o.x, to: o.x + o.w } : { from: o.z, to: o.z + o.d })).sort((p, q) => p.from - q.from)
+    const middle = (a!.to + b!.from) / 2
+    expect(b!.from - a!.to).toBeGreaterThan(0.2)
+    const spot = runX ? { x: middle, z: door.z + door.d / 2 } : { x: door.x + door.w / 2, z: middle }
+    const wall = wallParts(type).filter((p) => spot.x > p.x && spot.x < p.x + p.w && spot.z > p.z && spot.z < p.z + p.d)
+    expect(wall.some((p) => p.y0 === 0 && p.y1 === CEILING)).toBe(true)
+  })
+})
+
 describe('furniture', () => {
   it.each(types)('$id: every room except passages is furnished', (type) => {
     const furnished = new Set(type.furniture.map((f) => f.room))
@@ -184,6 +206,13 @@ describe('room viewpoints', () => {
       expect(hitsSolid(v, solidRects(type), PLAYER_RADIUS), room.id).toBe(false)
       expect(Math.hypot(v.dir.x, v.dir.z), room.id).toBeCloseTo(1, 6)
     }
+  })
+
+  it.each(types)('$id: the room with the balcony door is seen looking towards the balcony', (type) => {
+    const room = type.doors.find((d) => d.connects.includes('verandah'))!.connects.find((r) => r !== 'verandah')!
+    const out = viewpoint(type, 'verandah').dir
+    const { dir } = viewpoint(type, room)
+    expect(dir.x * out.x + dir.z * out.z).toBeGreaterThan(0.3)
   })
 
   it.each(types)('$id: the verandah view looks out over the railing', (type) => {

@@ -157,39 +157,30 @@ const splash: Draw = (g, w, h, rand) => {
   for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) g.strokeRect((i * w) / 2, (j * h) / 2, w / 2, h / 2)
 }
 
+/** Light oak as in the owner's picture: upright grain at the sides, sideways grain in the middle, two thin steel lines. */
 const door: Draw = (g, w, h, rand) => {
-  g.fillStyle = '#45312a'
+  const [left, right] = [w * 0.23, w * 0.77]
+  g.fillStyle = '#cb9560'
   g.fillRect(0, 0, w, h)
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = `rgba(${i % 3 ? '20,10,6' : '130,96,78'},${(rand() * 0.12).toFixed(3)})`
-    g.fillRect(rand() * w, 0, 0.6 + rand() * 2.2, h)
+  for (let i = 0; i < 420; i++) {
+    g.fillStyle = `rgba(${i % 3 ? '122,72,34' : '240,200,150'},${(0.04 + rand() * 0.14).toFixed(3)})`
+    g.fillRect(rand() * w, 0, 0.5 + rand() * 1.8, h)
   }
-  // Cream swirl inlay.
-  const s = (x: number, y: number) => [x * w, y * h] as const
-  const swirl = () => {
-    g.beginPath()
-    g.moveTo(...s(0.62, 0.12))
-    g.bezierCurveTo(...s(0.2, 0.3), ...s(0.95, 0.42), ...s(0.6, 0.62))
-    g.bezierCurveTo(...s(0.78, 0.42), ...s(0.02, 0.32), ...s(0.62, 0.12))
-    g.fill()
-    g.beginPath()
-    g.moveTo(...s(0.5, 0.46))
-    g.bezierCurveTo(...s(0.05, 0.6), ...s(0.2, 0.74), ...s(0.5, 0.9))
-    g.bezierCurveTo(...s(0.34, 0.74), ...s(0.22, 0.6), ...s(0.5, 0.46))
-    g.fill()
-    g.beginPath()
-    g.ellipse(...s(0.5, 0.68), w * 0.07, h * 0.026, 0, 0, 7)
-    g.fill()
+  g.fillStyle = '#d09a64'
+  g.fillRect(left, 0, right - left, h)
+  for (let i = 0; i < 1500; i++) {
+    // Short streaks that fade in and out, as in brushed veneer.
+    const [x, y, long] = [left + (rand() * 1.2 - 0.2) * (right - left), rand() * h, w * (0.08 + rand() * 0.4)]
+    g.fillStyle = `rgba(${i % 5 < 3 ? '112,62,26' : '246,208,160'},${(0.06 + rand() * 0.2).toFixed(3)})`
+    const from = Math.max(left, x)
+    g.fillRect(from, y, Math.max(0, Math.min(right, x + long) - from), 0.7 + rand() * 2)
   }
-  g.save()
-  g.translate(2, 3)
-  g.fillStyle = 'rgba(15,8,5,0.6)'
-  swirl()
-  g.restore()
-  g.fillStyle = '#e9e0cb'
-  swirl()
-  g.fillStyle = '#b98f5c'
-  for (const y of [0.2, 0.225, 0.84, 0.865]) g.fillRect(w * 0.12, h * y, w * 0.32, h * 0.009)
+  for (const x of [left, right]) {
+    g.fillStyle = 'rgba(70,42,20,0.55)'
+    g.fillRect(x - 3, 0, 7, h)
+    g.fillStyle = '#d6d5d0'
+    g.fillRect(x - 1.5, 0, 4, h)
+  }
 }
 
 /** Near-white, so that it can be tinted: woven cloth. */

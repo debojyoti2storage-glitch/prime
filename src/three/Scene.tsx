@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { CompassTracker } from './CompassTracker'
 import { getSlot, getUnit, project, units } from '../data'
 import { drawBudget } from '../lib/budget'
 import { LOOKS, sunDirection } from '../lib/daylight'
@@ -278,6 +279,7 @@ export default function Scene({ mode, matches, onSelectFlat, onReady }: ScenePro
           warm={time === 'day' ? 1 : 0.4}
         />
       )}
+      <CompassTracker />
       <TestHooks offsetsRef={offsetsRef} focusFloor={focusFloor} view={`${mode.kind}/${focusFloor}/${selectedId}`} />
     </Canvas>
     {focusFloor !== null && (

@@ -9,6 +9,7 @@ import { useFilters } from '../state/filters'
 import { useUnit, useUnits } from '../state/staff'
 import { useUi } from '../state/store'
 import type { SceneMode } from '../three/Scene'
+import { Compass } from '../ui/Compass'
 import { FilterPanel } from '../ui/FilterPanel'
 import { FlatDetails } from '../ui/FlatDetails'
 import { LegalNote } from '../ui/LegalNote'
@@ -77,6 +78,7 @@ export function ExplorePage() {
           </span>
         </Link>
         <nav className="topbar__nav" aria-label="Views">
+          <Compass />
           {activeFloor !== null && (
             <Link className="btn btn--ghost" to="/" aria-label="Whole building">
               ← <span className="wide-only">Whole building</span>

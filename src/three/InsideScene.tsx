@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { getSlot, getType, project, units } from '../data'
+import { CompassTracker } from './CompassTracker'
+import { getSlot, getType, getUnit, project, units } from '../data'
 import type { Unit } from '../data/schema'
 import { drawBudget } from '../lib/budget'
 import { LOOKS, sunDirection } from '../lib/daylight'
@@ -240,7 +241,9 @@ function TestHooks({ unit, view }: { unit: Unit; view: InsideView }) {
   return null
 }
 
-export default function InsideScene({ unit, view }: { unit: Unit; view: InsideView }) {
+export default function InsideScene({ unit: { id }, view }: { unit: Unit; view: InsideView }) {
+  // The flat as drawn. New prices or statuses make a new object for the same flat, which must not rebuild or lose the rooms.
+  const unit = getUnit(id)!
   const labels = useRef(new Map<string, HTMLElement>())
   const interior = useRef<THREE.Group>(null)
   const offsets = useRef(new Float32Array(ROOF_LEVEL + 2))
@@ -325,6 +328,7 @@ export default function InsideScene({ unit, view }: { unit: Unit; view: InsideVi
             warm={evening ? 0.4 : 1}
           />
         )}
+        <CompassTracker />
         <TestHooks unit={unit} view={view} />
       </Canvas>
       {!walking && <RoomLabels unit={unit} labels={labels} />}

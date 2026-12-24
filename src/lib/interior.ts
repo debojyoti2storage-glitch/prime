@@ -15,7 +15,7 @@ export { isSolidFurniture, shownFurniture }
 export type Material =
   | 'wall' | 'cap' | 'slab' | 'marble' | 'plank' | 'wallTile' | 'splash' | 'ceiling' | 'cove' | 'glow'
   | 'frame' | 'door' | 'glass' | 'mirror' | 'curtain' | 'railing' | 'plate' | 'fan'
-  | 'wood' | 'darkWood' | 'cupboard' | 'kitchenAccent' | 'granite' | 'metal' | 'steel' | 'black' | 'screen' | 'ceramic' | 'tray'
+  | 'wood' | 'darkWood' | 'oak' | 'bronze' | 'cupboard' | 'kitchenAccent' | 'granite' | 'metal' | 'steel' | 'black' | 'screen' | 'ceramic' | 'tray'
   | 'sofa' | 'sofaLight' | 'cushion' | 'accent' | 'rug' | 'linen' | 'bedspread' | 'throw' | 'towel' | 'pot' | 'soil' | 'leaf' | 'leafLight'
   | 'art' | 'book' | 'fruit'
 
@@ -309,10 +309,11 @@ function doorParts(type: UnitType): Part[] {
     const part = (r: { x: number; z: number; w: number; d: number }, y0: number, y1: number, mat: Material): Part => ({ ...r, y0, y1, mat, layer: 'fitting' })
     const f = 0.05
     const t = Math.max(thick, 0.06) + 0.024
+    const timber = door.type === 'D4' ? 'frame' : 'oak'
     const frame = [
-      part(slab(0, f, 0, t), 0, door.height, 'frame'),
-      part(slab(length - f, f, 0, t), 0, door.height, 'frame'),
-      part(slab(f, length - 2 * f, 0, t), door.height - f, door.height, 'frame'),
+      part(slab(0, f, 0, t), 0, door.height, timber),
+      part(slab(length - f, f, 0, t), 0, door.height, timber),
+      part(slab(f, length - 2 * f, 0, t), door.height - f, door.height, timber),
     ]
     if (door.type === 'D4') {
       const q = length / 4
@@ -348,18 +349,19 @@ function doorParts(type: UnitType): Part[] {
   })
 }
 
-/** A lever handle on both faces of a door leaf, near its free edge. */
+/** A bronze lever with a round plate, and the keyhole below it, on both faces of a door leaf near its free edge. */
 function handles(leaf: { x: number; z: number; w: number; d: number }, runX: boolean, freeLow: boolean): Part[] {
   const [from, length, mid, t] = runX ? [leaf.x, leaf.w, leaf.z + leaf.d / 2, leaf.d] : [leaf.z, leaf.d, leaf.x + leaf.w / 2, leaf.w]
-  const free = freeLow ? from + 0.06 : from + length - 0.06
-  const box = (a: number, len: number, off: number, thick: number, y0: number, y1: number): Part => ({
+  const free = freeLow ? from + 0.065 : from + length - 0.065
+  const piece = (a: number, len: number, off: number, thick: number, y0: number, y1: number, shape?: Part['shape']): Part => ({
     ...(runX ? { x: a, z: mid + off - thick / 2, w: len, d: thick } : { x: mid + off - thick / 2, z: a, w: thick, d: len }),
-    y0, y1, mat: 'steel', layer: 'fitting',
+    y0, y1, mat: 'bronze', layer: 'fitting', shape,
   })
   return [-1, 1].flatMap((side) => [
-    box(free - 0.022, 0.044, side * (t / 2 + 0.004), 0.008, 0.92, 1.1),
-    box(free - 0.009, 0.018, side * (t / 2 + 0.025), 0.04, 1.012, 1.03),
-    { ...box(freeLow ? free - 0.009 : free - 0.111, 0.12, side * (t / 2 + 0.045), 0.016, 1.01, 1.032), shape: 'soft' as const, radius: 0.007 },
+    piece(free - 0.026, 0.052, side * (t / 2), 0.018, 1.004, 1.056, 'ball'),
+    piece(free - 0.023, 0.046, side * (t / 2), 0.016, 0.907, 0.953, 'ball'),
+    piece(free - 0.009, 0.018, side * (t / 2 + 0.025), 0.045, 1.021, 1.039),
+    { ...piece(freeLow ? free - 0.009 : free - 0.121, 0.13, side * (t / 2 + 0.045), 0.016, 1.021, 1.041, 'soft'), radius: 0.007 },
   ])
 }
 

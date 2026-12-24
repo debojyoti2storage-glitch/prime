@@ -10,6 +10,7 @@ import { usePhone } from '../lib/usePhone'
 import { useUnit } from '../state/staff'
 import { useUi } from '../state/store'
 import { useWalk } from '../state/walk'
+import { Compass } from '../ui/Compass'
 import { FittingsNote, FurnishSwitch } from '../ui/FurnishSwitch'
 import { FlatPlan } from '../ui/FlatPlan'
 import { LegalNote } from '../ui/LegalNote'
@@ -64,6 +65,7 @@ export function InsidePage() {
           </span>
         </Link>
         <nav className="topbar__nav" aria-label="Views">
+          <Compass plan={shown === 'plan'} />
           <span className="wide-only inside__status">
             <StatusBadge status={unit.status} />
           </span>

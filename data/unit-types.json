@@ -13,7 +13,7 @@
       ],
       "rooms": [
         { "id": "living", "name": "Living / Dining", "kind": "living", "x": 8.025, "z": 1.2, "w": 3.7, "d": 5.4, "planDims": [ 3.7, 5.4 ], "inCarpet": true },
-        { "id": "verandah", "name": "Balcony", "kind": "verandah", "x": 8.025, "z": 0.125, "w": 3.625, "d": 1.075, "planDims": null, "inCarpet": false },
+        { "id": "verandah", "name": "Balcony", "kind": "verandah", "x": 8.025, "z": 0.125, "w": 3.625, "d": 0.95, "planDims": null, "inCarpet": false },
         { "id": "bed1", "name": "Bedroom 1", "kind": "bedroom", "x": 0.2, "z": 0.2, "w": 3.175, "d": 3.2, "planDims": [ 3.175, 3.2 ], "inCarpet": true },
         { "id": "bed2", "name": "Bedroom 2", "kind": "bedroom", "x": 0.2, "z": 3.475, "w": 3.175, "d": 3.05, "planDims": [ 3.175, 3.05 ], "inCarpet": true },
         { "id": "bed3", "name": "Bedroom 3", "kind": "bedroom", "x": 5.05, "z": 3.475, "w": 2.9, "d": 3.05, "planDims": [ 2.9, 3.05 ], "inCarpet": true },
@@ -25,7 +25,7 @@
       ],
       "doors": [
         { "id": "door-entry", "type": "D1", "wallAxis": "x", "x": 10.525, "z": 6.6, "w": 1.0, "d": 0.125, "width": 1.0, "height": 2.25, "hinge": { "x": 11.525, "z": 6.725 }, "connects": [ "common", "living" ], "swingInto": "living" },
-        { "id": "door-verandah", "type": "D4", "wallAxis": "x", "x": 8.025, "z": 1.2, "w": 3.625, "d": 0.0, "width": 3.625, "height": 2.25, "hinge": null, "connects": [ "living", "verandah" ], "swingInto": null },
+        { "id": "door-verandah", "type": "D2", "wallAxis": "x", "x": 8.125, "z": 1.075, "w": 0.9, "d": 0.125, "width": 0.9, "height": 2.25, "hinge": { "x": 8.125, "z": 1.2 }, "connects": [ "living", "verandah" ], "swingInto": "living" },
         { "id": "door-bed1", "type": "D2", "wallAxis": "z", "x": 3.375, "z": 2.5, "w": 0.075, "d": 0.9, "width": 0.9, "height": 2.25, "hinge": { "x": 3.45, "z": 3.4 }, "connects": [ "passage1", "bed1" ], "swingInto": "bed1" },
         { "id": "door-bed2", "type": "D2", "wallAxis": "z", "x": 3.375, "z": 3.475, "w": 0.075, "d": 0.9, "width": 0.9, "height": 2.25, "hinge": { "x": 3.412, "z": 3.475 }, "connects": [ "passage2", "bed2" ], "swingInto": "bed2" },
         { "id": "door-bed3", "type": "D2", "wallAxis": "z", "x": 4.975, "z": 3.475, "w": 0.075, "d": 0.9, "width": 0.9, "height": 2.25, "hinge": { "x": 5.012, "z": 3.475 }, "connects": [ "passage2", "bed3" ], "swingInto": "bed3" },
@@ -38,6 +38,7 @@
         { "id": "open-passage-passage", "x": 3.45, "z": 3.4, "w": 1.525, "d": 0.0, "connects": [ "passage1", "passage2" ] }
       ],
       "windows": [
+        { "id": "win-living-verandah", "type": "W1", "wallAxis": "x", "x": 9.525, "z": 1.075, "w": 1.5, "d": 0.125, "width": 1.5, "height": 1.35, "room": "living", "faces": "-z" },
         { "id": "win-bed1-n", "type": "W2", "wallAxis": "x", "x": 1.125, "z": 0.0, "w": 1.2, "d": 0.2, "width": 1.2, "height": 1.35, "room": "bed1", "faces": "-z" },
         { "id": "win-bed1-w", "type": "W3", "wallAxis": "z", "x": 0.0, "z": 0.3, "w": 0.2, "d": 1.0, "width": 1.0, "height": 1.35, "room": "bed1", "faces": "-x" },
         { "id": "win-bed2-s", "type": "W2", "wallAxis": "x", "x": 1.125, "z": 6.525, "w": 1.2, "d": 0.2, "width": 1.2, "height": 1.35, "room": "bed2", "faces": "+z" },

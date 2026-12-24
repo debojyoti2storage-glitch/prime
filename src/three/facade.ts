@@ -17,7 +17,7 @@ import {
 const WALL_H = FLOOR_H - SLAB
 
 /** How the plaster shader treats a part. `wall` is painted by its place on the building. */
-export const FINISH = { wall: 0, underWindow: 1, white: 2, violet: 3, soffit: 4, tile: 5, cooler: 6, field: 7, recess: 8 } as const
+export const FINISH = { wall: 0, underWindow: 1, white: 2, violet: 3, soffit: 4, tile: 5, cooler: 6, field: 7, recess: 8, door: 9 } as const
 export type Finish = (typeof FINISH)[keyof typeof FINISH]
 
 export interface PlasterBox extends FacadeBox {
@@ -219,8 +219,16 @@ const coolers: PlasterBox[] = repeatOnFlats<Extra>((type) => {
   return [{ ...at, bottom: 0.12, height: 0.56, finish: FINISH.cooler }]
 }).filter((c) => units.find((u) => u.id === c.unitId)!.status === 'sold' && dice(`cooler ${c.unitId}`) < 0.3)
 
-/** Everything plastered that is not a flat's own wall. `detail` adds the small things. */
-export const trimBoxes = (detail: boolean): PlasterBox[] => [...slabs, ...cores, ...kerbs, ...crown, ...flatTrim, ...(detail ? coolers : [])]
+/** The oak door to each balcony, shut, just in front of the pane that `layout.ts` puts in every opening. */
+const balconyDoors = (back: number): PlasterBox[] =>
+  flatPanes(back)
+    .filter((p) => p.bottom === 0)
+    .map(({ unitId, floor, box, bottom, height }) => ({ unitId, floor, box, bottom, height, finish: FINISH.door, lamp: balconyLamp(unitId) }))
+
+/** Everything on the outside that is not a flat's own wall. `detail` adds the small things. */
+export const trimBoxes = (detail: boolean): PlasterBox[] => [
+  ...slabs, ...cores, ...kerbs, ...crown, ...flatTrim, ...balconyDoors(detail ? 0.11 : -0.04), ...(detail ? coolers : []),
+]
 
 /** Rain and waste pipes in the open ducts, one length per floor. */
 export const pipeBoxes: FacadeBox[] = repeatOnFlats((type) =>
@@ -254,12 +262,12 @@ function dress(name: string, lit: boolean) {
   }
 }
 
-/** Glass of every flat, `back` metres behind the face of the wall. */
+/** Glass of every flat, `back` metres behind the face of a 0.2 m wall, and less in a thinner one. Below 0 it stands in front. */
 const flatPanes = (back: number): Pane[] => glassBoxes.map((g, i) => {
   const o = g.out!
   const deep = Math.abs(o.x) * g.box.w + Math.abs(o.z) * g.box.d - PROUD
   // From the middle of the opening to its outer face, then back in.
-  const shift = deep / 2 - back
+  const shift = deep / 2 - (back > 0 ? back * Math.min(1, deep / 0.2) : back)
   const thin = 0.03
   const box = {
     cx: g.box.cx + o.x * shift,
