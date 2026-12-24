@@ -857,15 +857,18 @@ h2 {
 .room-lines g {
   visibility: hidden;
 }
+/* Dotted and half transparent, as the owner asked. The light rim keeps the dots visible on dark furniture. */
 .room-lines path {
   fill: none;
   stroke: #1c1f24;
-  stroke-width: 1.5;
+  stroke-width: 2.5;
   stroke-linecap: round;
+  stroke-dasharray: 0 6;
+  opacity: 0.5;
 }
 .room-lines .room-lines__edge {
-  stroke: rgba(255, 255, 255, 0.85);
-  stroke-width: 4;
+  stroke: #fff;
+  stroke-width: 4.5;
 }
 .room-lines circle {
   fill: #1c1f24;

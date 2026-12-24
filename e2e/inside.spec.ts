@@ -47,6 +47,9 @@ test('room names stand outside the flat, turn with it, and point into their room
       })
       return { bad: [over, covered, off].map((list) => list.map((t) => t.name)), missed, bedroom: tags.find((t) => t.name.startsWith('Bedroom\u00a01'))!.box }
     }, inner)
+  const line = page.locator('.room-lines__line').first()
+  await expect(line).toHaveCSS('opacity', '0.5')
+  await expect(line).toHaveCSS('stroke-dasharray', '0px, 6px')
   const { width, height } = page.viewportSize()!
   let last = await look()
   for (let turn = 0; turn < 4; turn++) {
