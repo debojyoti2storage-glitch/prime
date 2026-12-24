@@ -8,10 +8,13 @@ const FILE = 'private/staff.json'
 const secret = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as { password: string }) : null
 test.skip(!secret, `${FILE} is not here`)
 
+/** Bookings have a password of their own; this one exists only in these tests. */
+const BOOKING = 'only for tests'
+
 const RUPEES = /₹ [1-9][\d.]* lakh/
 
 /** Answers for Google with the real booking script. Give the same one to two pages and they share a list. */
-function bookingList(password = secret!.password) {
+function bookingList(password = BOOKING) {
   const script = bookingScript(fakeGoogle().env, password, { '7F': 'Open', '7C': 'Booked' })
   return (page: Page) =>
     page.route('https://bookings.test/exec', (route) => {
@@ -30,6 +33,11 @@ async function signIn(page: Page, password = secret!.password) {
   await page.getByRole('button', { name: /^(🔒 )?Staff: / }).click()
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Unlock' }).click()
+}
+
+async function giveBookingPassword(page: Page, password = BOOKING) {
+  await page.getByLabel('Booking password').fill(password)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
 test('a customer sees no price anywhere, and nothing to change', async ({ page }) => {
@@ -77,6 +85,8 @@ test('staff mark a flat as booked in the list, and a customer sees it', async ({
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }
   await flat.getByRole('button', { name: 'Booked' }).click()
+  await expect(page.getByRole('dialog', { name: 'Mark flat 7F as booked' })).toBeVisible()
+  await giveBookingPassword(page)
   await expect(flat).toContainText('Saved for everyone')
   await expect(flat.locator('.status-badge')).toContainText('Sold')
 
@@ -86,8 +96,16 @@ test('staff mark a flat as booked in the list, and a customer sees it', async ({
   await expect(row(customer, '7F').locator('.status-badge')).toContainText('Sold')
   await customer.close()
 
+  // Asked once: the second change needs no password.
   await flat.getByRole('button', { name: 'Open' }).click()
   await expect(flat.locator('.status-badge')).toContainText('Available')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Locking forgets both passwords.
+  await page.getByRole('button', { name: 'Lock again' }).click()
+  await signIn(page)
+  await flat.getByRole('button', { name: 'Booked' }).click()
+  await expect(page.getByLabel('Booking password')).toHaveValue('')
 })
 
 test('staff open and book a flat from its details', async ({ page }) => {
@@ -97,19 +115,27 @@ test('staff open and book a flat from its details', async ({ page }) => {
   await signIn(page)
   const panel = page.getByRole('region', { name: 'For our staff' })
   await panel.getByRole('button', { name: 'Open' }).click()
+  await giveBookingPassword(page)
   await expect(panel).toContainText('Saved for everyone')
   await expect(page.locator('.flat-details .status-badge').first()).toContainText('Available')
   await expect(page.locator('.flat-details .price')).toContainText(RUPEES)
 })
 
-test('a change that was not saved is not shown as saved', async ({ page }) => {
-  await bookingList('another password')(page)
+test('the price password does not change a booking', async ({ page }) => {
+  await bookingList()(page)
   await page.goto('/list')
   await signIn(page)
   const flat = row(page, '7F')
   await flat.getByRole('button', { name: 'Booked' }).click()
+  await giveBookingPassword(page, secret!.password)
+  await expect(page.getByRole('alert')).toContainText('not right')
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(flat).toContainText('Not saved')
   await expect(flat.locator('.status-badge')).toContainText('Available')
+
+  await flat.getByRole('button', { name: 'Booked' }).click()
+  await giveBookingPassword(page)
+  await expect(flat).toContainText('Saved for everyone')
 })
 
 test('says so when the newest availability cannot be loaded', async ({ page }) => {

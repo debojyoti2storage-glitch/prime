@@ -16,25 +16,31 @@ interface StaffState {
   statuses: Statuses
   /** The shared booking list could not be read. */
   stale: boolean
-  /** Kept in memory only, so closing or reloading the page locks everything again. */
-  password: string | null
+  /** Null while locked. Like the booking password it is kept in memory only, so closing or reloading the page locks everything. */
   prices: Prices | null
+  /** Not the price password: the owner gives the two to different people. Kept once the booking list has accepted it. */
+  bookingPassword: string | null
   asking: boolean
+  /** The change that waits for the booking password. */
+  waiting: { flat: string; status: Status } | null
   saves: Record<string, SaveState>
   ask: (asking: boolean) => void
   signIn: (password: string) => Promise<'open' | 'wrong' | 'failed'>
   lockAgain: () => void
   refresh: () => Promise<void>
   mark: (flat: string, status: Status) => Promise<void>
+  /** Saves the waiting change with this password; null drops it. */
+  confirm: (password: string | null) => Promise<SaveState | null>
 }
 
 export const useStaff = create<StaffState>((set, get) => ({
   units,
   statuses: {},
   stale: false,
-  password: null,
   prices: null,
+  bookingPassword: null,
   asking: false,
+  waiting: null,
   saves: {},
   ask: (asking) => set({ asking }),
 
@@ -42,7 +48,7 @@ export const useStaff = create<StaffState>((set, get) => ({
     try {
       const prices = readPrices(await unlock(password, locked))
       if (!prices) return 'wrong'
-      set((s) => ({ password, prices, asking: false, units: liveUnits(s.statuses, prices) }))
+      set((s) => ({ prices, asking: false, units: liveUnits(s.statuses, prices) }))
       return 'open'
     } catch {
       return 'failed'
@@ -52,7 +58,7 @@ export const useStaff = create<StaffState>((set, get) => ({
   lockAgain: () => {
     // Otherwise the filter would still give the prices away.
     useFilters.getState().set({ maxPrice: null })
-    set((s) => ({ password: null, prices: null, saves: {}, units: liveUnits(s.statuses, null) }))
+    set((s) => ({ prices: null, bookingPassword: null, waiting: null, saves: {}, units: liveUnits(s.statuses, null) }))
   },
 
   refresh: async () => {
@@ -65,14 +71,30 @@ export const useStaff = create<StaffState>((set, get) => ({
   },
 
   mark: async (flat, status) => {
-    const { password } = get()
-    if (!bookingsUrl || password === null) return
+    const { bookingPassword, prices } = get()
+    if (!bookingsUrl || !prices) return
+    set({ waiting: { flat, status } })
+    if (bookingPassword !== null) await get().confirm(bookingPassword)
+  },
+
+  confirm: async (password) => {
+    const { waiting } = get()
+    if (!bookingsUrl || !waiting || password === null) {
+      set({ waiting: null })
+      return null
+    }
+    const { flat, status } = waiting
     const say = (state: SaveState) => set((s) => ({ saves: { ...s.saves, [flat]: state } }))
     say('saving')
     const result = await saveStatus(bookingsUrl, { password, flat, status })
     if (result.ok) set((s) => ({ statuses: result.statuses, stale: false, units: liveUnits(result.statuses, s.prices) }))
+    const said = result.ok ? 'saved' : result.error
     // Locked again while saving: nothing to report to a customer.
-    if (get().password !== null) say(result.ok ? 'saved' : result.error)
+    if (!get().prices) return null
+    // After a wrong password the change keeps waiting, so the box can ask again.
+    set(said === 'password' ? { bookingPassword: null } : { waiting: null, ...(result.ok ? { bookingPassword: password } : {}) })
+    say(said)
+    return said
   },
 }))
 

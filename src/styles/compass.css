@@ -1,41 +1,18 @@
-/* ---------- compass: turns with the 3D view */
+/* ---------- compass: a needle that keeps pointing north while the 3D view turns */
 .compass {
   flex: none;
-  width: 60px;
-  height: 60px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: var(--card);
-  box-shadow: var(--shadow);
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  /* Dragging across it still turns the view. */
+  pointer-events: none;
 }
 .compass svg {
   display: block;
   width: 100%;
   height: 100%;
-}
-.compass text {
-  text-anchor: middle;
-  dominant-baseline: central;
-  font-family: var(--sans);
-  font-weight: 700;
-}
-.compass__letter {
-  fill: var(--ink-2);
-  font-size: 17px;
-}
-.compass__letter--north {
-  fill: #c4302b;
-  font-size: 20px;
-}
-.compass__point {
-  fill: var(--ink);
-  font-size: 22px;
-}
-.compass__mark {
-  fill: var(--accent);
-}
-.compass__tick {
-  stroke: #b9b1a3;
-  stroke-width: 3;
 }
 /* Inside a flat the view buttons fill the top, so it stands under the flat's name. */
 .inside .compass {
@@ -47,14 +24,14 @@
   .compass,
   .inside .compass {
     position: absolute;
-    top: 54px;
+    top: 56px;
     right: 0;
     left: auto;
-    width: 52px;
-    height: 52px;
+    width: 44px;
+    height: 44px;
   }
   .inside .compass {
-    top: 111px;
+    top: 115px;
   }
 }
 /* A phone on its side: the furniture switch already stands on the left. */

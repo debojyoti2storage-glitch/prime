@@ -31,6 +31,6 @@ describe('launch check', () => {
     expect(blockers({}, 'OLD/9')).toEqual(['share images'])
   })
   it('stops the site as it is today, for the reasons in PLACEHOLDERS.md', () => {
-    expect(launchBlockers({ project, units: unitsFile, today, shareImagesFor: null }).map((b) => b.id)).toEqual(['rera.number', 'leads.endpoint'])
+    expect(launchBlockers({ project, units: unitsFile, today, shareImagesFor: null }).map((b) => b.id)).toEqual(['rera.number'])
   })
 })

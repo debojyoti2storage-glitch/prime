@@ -20,7 +20,7 @@ export function ListPage() {
   const { filters, clear } = useFilters()
   const phone = usePhone()
   const units = useUnits()
-  const staff = useStaff((s) => s.password !== null)
+  const staff = useStaff((s) => s.prices !== null)
   const search = useRef<HTMLInputElement>(null)
 
   const rows = useMemo(() => units.filter((u) => matchesFilters(u, filters) && matchesSearch(u, query)), [units, filters, query])

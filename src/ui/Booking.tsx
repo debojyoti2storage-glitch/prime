@@ -7,7 +7,7 @@ import { StaffButton } from './Price'
 const SAID: Record<SaveState, string> = {
   saving: 'Saving…',
   saved: '✓ Saved for everyone',
-  password: 'Not saved: the booking list did not accept the password.',
+  password: 'Not saved: the booking password was not right.',
   wait: 'Not saved: too many wrong passwords. Please try again in 10 minutes.',
   failed: 'Not saved. Check the internet connection and try again.',
 }
@@ -42,7 +42,7 @@ export function BookingSwitch({ unit }: { unit: Unit }) {
 
 /** Staff corner of the flat details. */
 export function BookingPanel({ unit }: { unit: Unit }) {
-  const open = useStaff((s) => s.password !== null)
+  const open = useStaff((s) => s.prices !== null)
   if (!open) return <StaffButton>{bookingsUrl ? 'Staff: price and booking' : 'Staff: show price'}</StaffButton>
   return (
     <section className="booking-panel" aria-label="For our staff">
@@ -71,7 +71,7 @@ export function LockButton() {
 
 /** Above the list: the way in for staff, and the way out. */
 export function StaffBar() {
-  const open = useStaff((s) => s.password !== null)
+  const open = useStaff((s) => s.prices !== null)
   if (!open)
     return (
       <div className="staff-bar">

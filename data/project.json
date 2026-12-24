@@ -19,8 +19,8 @@
   },
   "orientation": { "roadBearing": 130, "frontRoad": "New Chord Road (20.15 m wide)" },
   "contacts": { "phones": ["+91 84208 00555", "+91 89814 07652"], "whatsapp": "+91 84208 00555", "email": null },
-  "leads": { "endpoint": null },
-  "bookings": { "endpoint": null },
+  "leads": { "endpoint": "https://script.google.com/macros/s/AKfycbzi37agNmGSg-u7Zn7RWhVvO3I_CrztU_BwcV9ILz_l255lDseobwTKqstcqdgQuFOv/exec" },
+  "bookings": { "endpoint": "https://script.google.com/macros/s/AKfycbzi37agNmGSg-u7Zn7RWhVvO3I_CrztU_BwcV9ILz_l255lDseobwTKqstcqdgQuFOv/exec" },
   "offer": {
     "show": true,
     "type": "3BHK",
@@ -38,7 +38,6 @@
     "building.floorToFloor",
     "building.groundFloorHeight",
     "contacts.email",
-    "leads.endpoint",
     "rera.number"
   ]
 }

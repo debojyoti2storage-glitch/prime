@@ -5,32 +5,24 @@ import { useCompass } from '../state/compass'
 
 /** The top of the 2D plan is the side of the block away from the road. */
 const PLAN_UP = worldToBearing(0, -1, project.orientation.roadBearing)
-const POINTS = [['N', 0], ['E', 90], ['S', 180], ['W', 270]] as const
 
-/** A dial that turns with the view. The mark at the top is where you look; the middle names that direction. */
+/** A plain white disc with a needle, as on online maps: the red end always points north while the view turns. */
 export function Compass({ plan = false }: { plan?: boolean }) {
   const camera = useCompass((s) => s.bearing)
   const bearing = plan ? PLAN_UP : camera
   if (bearing === null) return null
-  const point = compassPoint(bearing)
-  const name = COMPASS_NAMES[point].toLowerCase()
+  const name = COMPASS_NAMES[compassPoint(bearing)].toLowerCase()
   const label = plan ? `Compass: the top of the plan is ${name}` : `Compass: looking ${name}`
   return (
-    <div className="compass" role="img" aria-label={label} title={label}>
-      <svg viewBox="-50 -50 100 100" aria-hidden="true">
-        <g transform={`rotate(${(-bearing).toFixed(1)})`}>
-          {[45, 135, 225, 315].map((a) => (
-            <line key={a} className="compass__tick" y1="-42" y2="-35" transform={`rotate(${a})`} />
-          ))}
-          {POINTS.map(([letter, a]) => (
-            // Each letter goes round with the dial but stays upright.
-            <g key={letter} transform={`rotate(${a}) translate(0 -34) rotate(${(bearing - a).toFixed(1)})`}>
-              <text className={`compass__letter${letter === 'N' ? ' compass__letter--north' : ''}`}>{letter}</text>
-            </g>
-          ))}
+    <div className="compass" role="img" aria-label={label}>
+      <svg viewBox="-24 -24 48 48" aria-hidden="true">
+        {/* Set straight from the view, without a transition: it never lags, nor turns the long way round past north. */}
+        <g className="compass__needle" transform={`rotate(${(-bearing).toFixed(1)})`}>
+          <path fill="#ea4335" d="M0 -17L-6 0H0Z" />
+          <path fill="#c5221f" d="M0 -17L6 0H0Z" />
+          <path fill="#d5d8dc" d="M0 17L-6 0H0Z" />
+          <path fill="#b4b9bf" d="M0 17L6 0H0Z" />
         </g>
-        <path className="compass__mark" d="M0 -50L6 -41H-6Z" transform="translate(0 -0.5)" />
-        <text className="compass__point">{point}</text>
       </svg>
     </div>
   )
