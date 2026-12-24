@@ -1,12 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { isSampleData, project, typeLabel, units } from '../data'
+import { isSampleData, project, typeLabel } from '../data'
 import { activeFilters, matchesFilters, matchesSearch } from '../lib/filters'
-import { COMPASS_NAMES, formatINR, formatSqft } from '../lib/format'
+import { COMPASS_NAMES, formatSqft } from '../lib/format'
 import { usePhone } from '../lib/usePhone'
 import { useFilters } from '../state/filters'
+import { useStaff, useUnits } from '../state/staff'
+import { BookingSwitch, StaffBar, StaleNote } from '../ui/Booking'
 import { FilterFields } from '../ui/FilterFields'
 import { LegalNote } from '../ui/LegalNote'
+import { Price } from '../ui/Price'
 import { SaveButton } from '../ui/SaveButton'
 import { ShortlistLink } from '../ui/ShortlistLink'
 import { SampleTag, StatusBadge } from '../ui/StatusBadge'
@@ -16,9 +19,11 @@ export function ListPage() {
   const [query, setQuery] = useState('')
   const { filters, clear } = useFilters()
   const phone = usePhone()
+  const units = useUnits()
+  const staff = useStaff((s) => s.password !== null)
   const search = useRef<HTMLInputElement>(null)
 
-  const rows = useMemo(() => units.filter((u) => matchesFilters(u, filters) && matchesSearch(u, query)), [filters, query])
+  const rows = useMemo(() => units.filter((u) => matchesFilters(u, filters) && matchesSearch(u, query)), [units, filters, query])
   const active = activeFilters(filters)
 
   return (
@@ -82,6 +87,9 @@ export function ListPage() {
         Showing {rows.length} of {units.length} flats. {isSampleData && <SampleTag>Prices and areas are sample data</SampleTag>}
       </p>
 
+      <StaleNote />
+      <StaffBar />
+
       {rows.length === 0 && (
         <div className="list-empty">
           <p>No flats match. Try a wider choice.</p>
@@ -100,7 +108,7 @@ export function ListPage() {
       )}
 
       <div className="table-wrap" hidden={rows.length === 0}>
-        <table className="flats">
+        <table className={`flats${staff ? ' flats--staff' : ''}`}>
           <thead>
             <tr>
               <th scope="col" className="flats__save">
@@ -125,9 +133,12 @@ export function ListPage() {
                   <Link to={`/flat/${u.id}`}>Flat {u.id}</Link>
                 </th>
                 <td>{typeLabel(u)}</td>
-                <td className="flats__price">{project.pricing.show ? formatINR(u.price) : 'On request'}</td>
+                <td className="flats__price">
+                  <Price unit={u} />
+                </td>
                 <td>
                   <StatusBadge status={u.status} />
+                  {staff && <BookingSwitch unit={u} />}
                 </td>
                 <td>{formatSqft(u.carpetArea)}</td>
                 <td>{u.floor}</td>

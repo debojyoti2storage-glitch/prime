@@ -4,6 +4,7 @@ import type { Compass } from '../data/schema'
 import { activeFilters, budgetSteps, withFloor, type Filters } from '../lib/filters'
 import { COMPASS_NAMES, formatINR } from '../lib/format'
 import { useFilters } from '../state/filters'
+import { useUnits } from '../state/staff'
 import { SampleTag } from './StatusBadge'
 
 const TYPES: [Filters['type'], string][] = [
@@ -13,13 +14,14 @@ const TYPES: [Filters['type'], string][] = [
   ['3BHK', '3 BHK'],
 ]
 const DIRECTIONS = (Object.keys(COMPASS_NAMES) as Compass[]).filter((c) => units.some((u) => u.facing === c))
-const BUDGETS = project.pricing.show ? budgetSteps(units) : []
 
 const toNumber = (value: string) => (value === '' ? null : Number(value))
 
 /** The filter controls, shared by the 3D view and the list. */
 export function FilterFields() {
   const { filters, set, clear } = useFilters()
+  const live = useUnits()
+  const budgets = project.pricing.show ? budgetSteps(live) : []
   const id = useId()
   const first = useRef<HTMLSelectElement>(null)
 
@@ -65,7 +67,7 @@ export function FilterFields() {
         </div>
       ))}
 
-      {BUDGETS.length > 0 && (
+      {budgets.length > 0 && (
         <div className="filter-field">
           <span className="filter-field__label">
             <label htmlFor={`${id}price`}>Highest price</label>
@@ -73,7 +75,7 @@ export function FilterFields() {
           </span>
           <select id={`${id}price`} value={filters.maxPrice ?? ''} onChange={(e) => set({ maxPrice: toNumber(e.target.value) })}>
             <option value="">Any price</option>
-            {BUDGETS.map((p) => (
+            {budgets.map((p) => (
               <option key={p} value={p}>
                 Up to {formatINR(p)}
               </option>

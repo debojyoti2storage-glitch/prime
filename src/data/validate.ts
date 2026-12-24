@@ -60,7 +60,6 @@ export function validateData(raw: RawData): { errors: string[]; data?: ValidData
 
   // ---- prices
   const byRate = units.units.filter((f) => f.price === 'rate')
-  if (byRate.length && units.pricePerSqft === null) errors.push(`${U}: pricePerSqft is empty, but ${byRate.length} flats have the price "rate"`)
   for (const type of new Set(byRate.map((f) => f.type)))
     if (!units.superBuiltUpArea[type]) errors.push(`${U}: ${type} flats have the price "rate", but superBuiltUpArea has no ${type}`)
 

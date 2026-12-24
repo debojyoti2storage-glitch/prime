@@ -1,12 +1,13 @@
 import { Suspense, lazy, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
-import { getType, getUnit, isDivided, project } from '../data'
+import { getType, isDivided, project } from '../data'
 import type { Unit } from '../data/schema'
 import { hasWebGL } from '../lib/env'
 import { viewSearch } from '../lib/furnished'
 import { formatRoomSize, formatSqft, ordinal } from '../lib/format'
 import { roomAt } from '../lib/walk'
 import { usePhone } from '../lib/usePhone'
+import { useUnit } from '../state/staff'
 import { useUi } from '../state/store'
 import { useWalk } from '../state/walk'
 import { FittingsNote, FurnishSwitch } from '../ui/FurnishSwitch'
@@ -34,7 +35,7 @@ export function InsidePage() {
   const { search } = useLocation()
   const phone = usePhone()
   const furnished = useUi((s) => s.furnished)
-  const unit = getUnit(flatId)
+  const unit = useUnit(flatId)
   const known = VIEWS.some((v) => v.id === view)
 
   // A divided flat has no drawing of its own yet, so there is nothing true to walk through.

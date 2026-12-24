@@ -1,4 +1,4 @@
-import { typeLabel, units } from '../data'
+import { typeLabel } from '../data'
 import type { Compass, Unit } from '../data/schema'
 import { COMPASS_NAMES, STATUS_LABEL } from './format'
 
@@ -17,8 +17,8 @@ export function matchesFilters(u: Unit, f: Filters): boolean {
   if (f.type !== 'all' && u.type !== f.type) return false
   if (f.minFloor !== null && u.floor < f.minFloor) return false
   if (f.maxFloor !== null && u.floor > f.maxFloor) return false
-  // A flat without a price stays in: nobody can say it is over budget.
-  if (f.maxPrice !== null && u.price !== null && u.price > f.maxPrice) return false
+  // A flat without a price, or with a hidden one, stays in: nobody can say it is over budget.
+  if (f.maxPrice !== null && typeof u.price === 'number' && u.price > f.maxPrice) return false
   if (f.facing !== 'all' && u.facing !== f.facing) return false
   return !f.availableOnly || u.status === 'available'
 }
@@ -29,7 +29,7 @@ export function activeFilters(f: Filters): number {
 }
 
 /** Ids of the matching flats, or null when no filter is on. */
-export function matchingIds(f: Filters): Set<string> | null {
+export function matchingIds(units: Unit[], f: Filters): Set<string> | null {
   if (activeFilters(f) === 0) return null
   return new Set(units.filter((u) => matchesFilters(u, f)).map((u) => u.id))
 }
@@ -43,9 +43,9 @@ export function withFloor(f: Filters, end: 'minFloor' | 'maxFloor', floor: numbe
 
 const LAKH = 100_000
 
-/** Round "up to" prices from just above the cheapest flat to just above the dearest. */
+/** Round "up to" prices from just above the cheapest flat to just above the dearest; none while prices are hidden. */
 export function budgetSteps(list: Pick<Unit, 'price'>[]): number[] {
-  const prices = list.flatMap((u) => u.price ?? [])
+  const prices = list.flatMap((u) => (typeof u.price === 'number' ? u.price : []))
   if (prices.length === 0) return []
   const [low, high] = [Math.min(...prices), Math.max(...prices)]
   const step = [1, 2, 5, 10, 25, 50, 100].map((n) => n * LAKH).find((s) => (high - low) / s <= 6) ?? 250 * LAKH

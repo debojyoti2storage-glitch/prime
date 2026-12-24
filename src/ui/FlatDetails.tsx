@@ -1,10 +1,14 @@
 import { Link } from 'react-router'
-import { getSlot, getType, isDivided, isPlaceholder, typeLabel, isSampleData, project, rateNote } from '../data'
+import { getSlot, getType, isDivided, isPlaceholder, typeLabel, isSampleData, project } from '../data'
 import type { Unit, UnitType } from '../data/schema'
-import { COMPASS_NAMES, formatINR, formatRoomSize, formatSqft, formatSqm, ordinal } from '../lib/format'
+import { COMPASS_NAMES, formatRoomSize, formatSqft, formatSqm, ordinal } from '../lib/format'
+import { rateNote } from '../lib/liveUnits'
 import { similarAvailable } from '../lib/shortlist'
+import { useStaff, useUnits } from '../state/staff'
+import { BookingPanel, StaleNote } from './Booking'
 import { ContactButtons } from './ContactButtons'
 import { OfferNote } from './OfferNote'
+import { Price } from './Price'
 import { SaveButton } from './SaveButton'
 import { ShareButton } from './ShareButton'
 import { SampleTag, StatusBadge } from './StatusBadge'
@@ -14,7 +18,7 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
   const drawn = getType(getSlot(unit.position).type)
   const divided = isDivided(unit)
   const sold = unit.status === 'sold'
-  const price = project.pricing.show ? unit.price : null
+  const note = rateNote(unit, useStaff((s) => s.prices))
   const H = headingLevel === 1 ? 'h1' : 'h2'
 
   return (
@@ -48,6 +52,7 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
         </p>
       )}
 
+      <StaleNote />
       {sold && <SoldNote unit={unit} />}
       {divided && (
         <p className="flat-details__note">
@@ -69,9 +74,12 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
           <dd>{formatSqft(unit.verandahArea)}</dd>
         </div>
         <div>
-          <dt>Price {isSampleData && price !== null && <SampleTag />}</dt>
-          <dd className="price">{formatINR(price)}</dd>
-          {price !== null && rateNote(unit) && <dd className="fine">{rateNote(unit)}. Ask us what the price includes.</dd>}
+          <dt>Price {isSampleData && typeof unit.price === 'number' && <SampleTag />}</dt>
+          <dd className="price">
+            <Price unit={unit} />
+          </dd>
+          {note && <dd className="fine">{note}.</dd>}
+          {unit.price === 'locked' && <dd className="fine">Ask us for the price.</dd>}
         </div>
         <div>
           <dt>Facing {isPlaceholder('orientation.roadBearing') && <SampleTag>To confirm</SampleTag>}</dt>
@@ -100,6 +108,7 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
         <ShareButton key={unit.id} id={unit.id} />
       </div>
       <ContactButtons flats={[unit]} />
+      <BookingPanel unit={unit} />
 
       {!divided && <RoomSizes id={unit.id} type={drawn} />}
       {show3d && (
@@ -112,7 +121,7 @@ export function FlatDetails({ unit, headingLevel = 2, show3d = true }: { unit: U
 }
 
 function SoldNote({ unit }: { unit: Unit }) {
-  const similar = similarAvailable(unit)
+  const similar = similarAvailable(useUnits(), unit)
   return (
     <div className="flat-details__note">
       <p>

@@ -11,20 +11,9 @@ export const project = projectJson as unknown as Project
 export const unitTypesFile = unitTypesJson as unknown as UnitTypesFile
 export const unitsFile = unitsJson as unknown as UnitsFile
 
-const ratePrice = (type: string): number | null => {
-  const area = unitsFile.superBuiltUpArea[type]
-  return area && unitsFile.pricePerSqft ? Math.round(area * unitsFile.pricePerSqft) : null
-}
-
-export const units: Unit[] = unitsFile.units.map((u) => ({ ...u, price: u.price === 'rate' ? ratePrice(u.type) : u.price }))
+/** Flats as published. Screens take them from state/staff.ts, which adds the newest status and, for staff, the price. */
+export const units: Unit[] = unitsFile.units.map((u) => ({ ...u, price: u.price === 'rate' ? 'locked' : null }))
 export const floorPlate = unitTypesFile.floorPlate
-
-/** How the price was worked out, for flats sold at the general rate. */
-export function rateNote({ price, type }: Unit): string | null {
-  const [rate, area] = [unitsFile.pricePerSqft, unitsFile.superBuiltUpArea[type]]
-  if (!rate || !area || price !== ratePrice(type)) return null
-  return `₹${rate.toLocaleString('en-IN')} × ${area.toLocaleString('en-IN')} sq ft super built-up area`
-}
 
 export const isSampleData = unitsFile.sampleData || project.pricing.sampleData
 

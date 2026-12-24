@@ -1,0 +1,100 @@
+/**
+ * Booking list of the flat website. It lives inside a Google Sheet: the website reads the statuses from it,
+ * and staff change them with the password. Run "npm run staff-setup": it writes private/Code.gs, this script
+ * with the password and today's statuses filled in, ready to paste into Google.
+ */
+var PASSWORD = '__PASSWORD__'
+var START = __START__
+var TO_SITE = { open: 'available', available: 'available', 'on hold': 'on-hold', booked: 'sold', sold: 'sold' }
+var TO_SHEET = { available: 'Open', 'on-hold': 'On hold', sold: 'Booked' }
+var MOST_WRONG = 10
+var WAIT_SECONDS = 600
+
+/** Anyone may read the statuses; there is nothing else in the answer. */
+function doGet() {
+  var cache = CacheService.getScriptCache()
+  var kept = cache.get('statuses')
+  if (kept) return answer_({ ok: true, statuses: JSON.parse(kept) })
+  return locked_(function () {
+    var statuses = read_(flats_())
+    cache.put('statuses', JSON.stringify(statuses), 20)
+    return { ok: true, statuses: statuses }
+  })
+}
+
+/** {"password": "...", "flat": "7C", "status": "sold"} */
+function doPost(e) {
+  return locked_(function () {
+    var ask = JSON.parse(e.postData.contents)
+    var cache = CacheService.getScriptCache()
+    var wrong = Number(cache.get('wrong') || 0)
+    if (wrong >= MOST_WRONG) return { ok: false, error: 'wait' }
+    if (ask.password !== PASSWORD) {
+      cache.put('wrong', String(wrong + 1), WAIT_SECONDS)
+      return { ok: false, error: 'password' }
+    }
+    var sheet = flats_()
+    var rows = sheet.getDataRange().getValues()
+    var to = TO_SHEET.hasOwnProperty(ask.status) ? TO_SHEET[ask.status] : null
+    for (var i = 1; i < rows.length; i++) {
+      if (!to || String(rows[i][0]) !== ask.flat) continue
+      var now = new Date()
+      sheet.getRange(i + 1, 2, 1, 2).setValues([[to, now]])
+      sheet_('Changes', ['When', 'Flat', 'From', 'To']).appendRow([now, ask.flat, rows[i][1], to])
+      SpreadsheetApp.flush()
+      cache.remove('statuses')
+      return { ok: true, statuses: read_(sheet) }
+    }
+    return { ok: false, error: 'failed' }
+  })
+}
+
+/** One request at a time, so two people saving together cannot undo each other. */
+function locked_(work) {
+  var lock = LockService.getScriptLock()
+  try {
+    lock.waitLock(10000)
+    return answer_(work())
+  } catch (err) {
+    return answer_({ ok: false, error: 'failed' })
+  } finally {
+    lock.releaseLock()
+  }
+}
+
+function answer_(body) {
+  return ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON)
+}
+
+function sheet_(name, titles) {
+  var book = SpreadsheetApp.getActiveSpreadsheet()
+  var sheet = book.getSheetByName(name)
+  if (sheet) return sheet
+  sheet = book.insertSheet(name)
+  // As text: otherwise Google may read a flat name as a number or a time.
+  sheet.getRange(1, name === 'Flats' ? 1 : 2, 500, 1).setNumberFormat('@')
+  sheet.getRange(1, 1, 1, titles.length).setValues([titles])
+  sheet.setFrozenRows(1)
+  return sheet
+}
+
+function flats_() {
+  var sheet = sheet_('Flats', ['Flat', 'Status', 'Last changed'])
+  if (sheet.getDataRange().getValues().length > 1) return sheet
+  var rows = Object.keys(START).map(function (id) {
+    return [id, START[id]]
+  })
+  sheet.getRange(2, 1, rows.length, 2).setValues(rows)
+  var choice = SpreadsheetApp.newDataValidation().requireValueInList(['Open', 'On hold', 'Booked'], true).setAllowInvalid(false).build()
+  sheet.getRange(2, 2, rows.length, 1).setDataValidation(choice)
+  return sheet
+}
+
+function read_(sheet) {
+  var out = {}
+  sheet.getDataRange().getValues().slice(1).forEach(function (row) {
+    var status = TO_SITE[String(row[1]).trim().toLowerCase()]
+    if (status) out[String(row[0])] = status
+  })
+  return out
+}

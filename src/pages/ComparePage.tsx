@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { flatIdFrom, getUnit, project } from '../data'
+import { flatIdFrom, project } from '../data'
 import { siteRoot } from '../lib/env'
 import { flatsFromParam, MAX_COMPARE } from '../lib/shortlist'
+import { useUnits } from '../state/staff'
 import { CompareTable } from '../ui/CompareTable'
 import { LegalNote } from '../ui/LegalNote'
 
@@ -13,7 +14,8 @@ export function ComparePage() {
   const param = params.get('flats')
   const named = flatsFromParam(param)
   const ids = flatsFromParam(param, MAX_COMPARE)
-  const flats = ids.flatMap((id) => getUnit(id) ?? [])
+  const units = useUnits()
+  const flats = ids.flatMap((id) => units.find((u) => u.id === id) ?? [])
   const unknown = (param ?? '').split(',').filter((s) => s.trim() && !flatIdFrom(s.trim())).length
 
   const leftOut = [

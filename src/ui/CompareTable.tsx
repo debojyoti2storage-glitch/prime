@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { getType, isDivided, isPlaceholder, isSampleData, project, typeLabel } from '../data'
 import type { Room, Unit } from '../data/schema'
-import { COMPASS_NAMES, formatINR, formatRoomSize, formatSqft, ordinal } from '../lib/format'
+import { COMPASS_NAMES, formatRoomSize, formatSqft, ordinal } from '../lib/format'
 import { FlatPlan } from './FlatPlan'
+import { Price } from './Price'
 import { SampleTag, StatusBadge } from './StatusBadge'
 
 const TO_CONFIRM = 'To be confirmed'
@@ -74,8 +75,8 @@ export function CompareTable({ flats, onRemove }: { flats: Unit[]; onRemove: (id
               'compare__main',
             )}
             {row(
-              <>Price {isSampleData && project.pricing.show && <SampleTag />}</>,
-              (u) => (project.pricing.show ? formatINR(u.price) : 'Price on request'),
+              <>Price {isSampleData && flats.some((u) => typeof u.price === 'number') && <SampleTag />}</>,
+              (u) => <Price unit={u} />,
               'compare__main',
             )}
             {row(

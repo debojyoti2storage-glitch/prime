@@ -14,6 +14,7 @@
     "e2e": "playwright test",
     "launch-check": "tsx scripts/launch-check.ts",
     "share-images": "tsx scripts/share-images.ts",
+    "staff-setup": "tsx scripts/staff-setup.ts",
     "publish-site": "tsx scripts/publish-site.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },

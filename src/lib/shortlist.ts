@@ -1,4 +1,4 @@
-import { flatIdFrom, units } from '../data'
+import { flatIdFrom } from '../data'
 import type { Unit } from '../data/schema'
 
 export const MAX_COMPARE = 3
@@ -14,7 +14,7 @@ export function flatsFromParam(param: string | null, max = Infinity): string[] {
 }
 
 /** Available flats of the same type, nearest floor first. */
-export function similarAvailable(unit: Unit, max = 3): Unit[] {
+export function similarAvailable(units: Unit[], unit: Unit, max = 3): Unit[] {
   const gap = (u: Unit) => Math.abs(u.floor - unit.floor)
   return units
     .filter((u) => u.id !== unit.id && u.type === unit.type && u.status === 'available')

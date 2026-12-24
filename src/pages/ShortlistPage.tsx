@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { getUnit, isPlaceholder, isSampleData, project, typeLabel } from '../data'
+import { isPlaceholder, isSampleData, typeLabel } from '../data'
 import type { Unit } from '../data/schema'
-import { COMPASS_NAMES, formatINR, formatSqft, ordinal } from '../lib/format'
+import { COMPASS_NAMES, formatSqft, ordinal } from '../lib/format'
 import { MAX_COMPARE, similarAvailable, toggled } from '../lib/shortlist'
 import { useShortlist } from '../state/shortlist'
+import { useUnits } from '../state/staff'
 import { LegalNote } from '../ui/LegalNote'
+import { Price } from '../ui/Price'
 import { SaveButton } from '../ui/SaveButton'
 import { SampleTag, StatusBadge } from '../ui/StatusBadge'
 
@@ -26,7 +28,8 @@ export function ShortlistPage() {
     count.current = ids.length
   }, [ids])
 
-  const saved = ids.flatMap((id) => getUnit(id) ?? [])
+  const units = useUnits()
+  const saved = ids.flatMap((id) => units.find((u) => u.id === id) ?? [])
   const chosen = ticked ? ids.filter((id) => ticked.includes(id)) : ids.slice(0, MAX_COMPARE)
   const full = chosen.length >= MAX_COMPARE
   const othersOff = full && saved.length > chosen.length
@@ -136,7 +139,8 @@ export function ShortlistPage() {
 }
 
 function SavedFlat({ unit, ticked, off, onTick }: { unit: Unit; ticked: boolean; off: boolean; onTick: () => void }) {
-  const similar = unit.status === 'sold' ? similarAvailable(unit, 2) : []
+  const units = useUnits()
+  const similar = unit.status === 'sold' ? similarAvailable(units, unit, 2) : []
   return (
     <li className={`saved__card${ticked ? ' is-ticked' : ''}`}>
       <div className="saved__head">
@@ -172,8 +176,10 @@ function SavedFlat({ unit, ticked, off, onTick }: { unit: Unit; ticked: boolean;
           <dd className="saved__area">{formatSqft(unit.carpetArea)}</dd>
         </div>
         <div>
-          <dt>Price {isSampleData && project.pricing.show && unit.price !== null && <SampleTag />}</dt>
-          <dd>{project.pricing.show ? formatINR(unit.price) : 'Price on request'}</dd>
+          <dt>Price {isSampleData && typeof unit.price === 'number' && <SampleTag />}</dt>
+          <dd>
+            <Price unit={unit} />
+          </dd>
         </div>
         <div>
           <dt>Facing {isPlaceholder('orientation.roadBearing') && <SampleTag>To confirm</SampleTag>}</dt>

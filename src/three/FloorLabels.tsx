@@ -5,6 +5,7 @@ import { typeLabel, units } from '../data'
 import { matchesFilters } from '../lib/filters'
 import { STATUS_ICON, STATUS_LABEL } from '../lib/format'
 import { useFilters } from '../state/filters'
+import { useUnits } from '../state/staff'
 import { FLOOR_H, elevation, unitBoxes } from './layout'
 
 export type LabelRefs = React.RefObject<Map<string, HTMLElement>>
@@ -22,12 +23,13 @@ export function FloorLabelButtons({
   onSelect: (id: string) => void
 }) {
   const filters = useFilters((s) => s.filters)
+  const live = useUnits()
   // The canvas may draw its last frame before these buttons exist; ask for one more so they get placed.
   useEffect(() => invalidate(), [floor])
 
   return (
     <div className="flat-tags" role="group" aria-label={`Flats on floor ${floor}`}>
-      {units
+      {live
         .filter((u) => u.floor === floor)
         .map((u) => {
           const matches = matchesFilters(u, filters)

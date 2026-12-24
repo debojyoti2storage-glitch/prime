@@ -1,6 +1,5 @@
 {
   "sampleData": false,
-  "pricePerSqft": 3200,
   "superBuiltUpArea": { "3BHK": 1220, "2BHK": 899 },
   "units": [
     { "id": "1A", "floor": 1, "position": "A", "type": "3BHK", "mirrored": false, "facing": "NW", "carpetArea": 777, "verandahArea": 47, "price": "rate", "status": "available" },

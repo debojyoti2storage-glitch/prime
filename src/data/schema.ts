@@ -59,6 +59,8 @@ export const ProjectSchema = z.object({
     /** Where the enquiry form sends its answers (JSON by POST). Null = demo mode: nothing is sent. */
     endpoint: z.string().startsWith('https://', 'must start with https://').nullable(),
   }),
+  /** Address of the booking script (bookings/Code.gs). Null = statuses come from units.json only. */
+  bookings: z.object({ endpoint: z.string().startsWith('https://', 'must start with https://').nullable() }),
   /** Current booking offer, shown on available flats of one type. */
   offer: z
     .object({ show: z.boolean(), type: z.string().min(1), text: z.string().min(1), terms: z.string().min(1) })
@@ -249,17 +251,15 @@ export const UnitSchema = z.object({
   carpetArea: z.number().positive().nullable(),
   /** Exclusive verandah area in square feet (not part of carpet area). */
   verandahArea: z.number().nonnegative().nullable(),
-  /** "rate" = super built-up area of the type x pricePerSqft. Or a price of its own in rupees, or null for "Price on request". */
-  price: z.union([z.literal('rate'), z.number().int().positive(), z.null()], {
-    error: 'write "rate", a whole number of rupees without commas such as 2400000, or null',
+  /** "rate" = has a price, which is in the locked file and shown to staff only. null = "Price on request". */
+  price: z.union([z.literal('rate'), z.null()], {
+    error: 'write "rate" or null. Amounts belong in private/staff.json, because anyone can read this file',
   }),
   status: StatusSchema,
 })
 
-export const UnitsFileSchema = z.object({
+export const UnitsFileSchema = z.strictObject({
   sampleData: z.boolean(),
-  /** Rupees per square foot of super built-up area, for every flat whose price is "rate". */
-  pricePerSqft: z.number().positive().nullable(),
   /** Super built-up area in square feet of each flat type, used only to work out prices. */
   superBuiltUpArea: z.record(z.string(), z.number().positive()),
   units: z.array(UnitSchema).min(1),
@@ -277,6 +277,6 @@ export type Box = z.infer<typeof BoxSchema>
 export type UnitTypesFile = z.infer<typeof UnitTypesFileSchema>
 /** A flat as written in units.json. */
 export type RawUnit = z.infer<typeof UnitSchema>
-/** A flat as the site uses it, with its price worked out. */
-export type Unit = Omit<RawUnit, 'price'> & { price: number | null }
+/** A flat as the site uses it. The price is 'locked' until staff give the password, null for "on request". */
+export type Unit = Omit<RawUnit, 'price'> & { price: number | 'locked' | null }
 export type UnitsFile = z.infer<typeof UnitsFileSchema>

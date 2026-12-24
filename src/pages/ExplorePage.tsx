@@ -1,11 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { floors, getUnit, project, typeLabel, units } from '../data'
+import { floors, project, typeLabel } from '../data'
 import { formatSqft, STATUS_ICON, STATUS_LABEL } from '../lib/format'
 import { hasWebGL } from '../lib/env'
 import { matchingIds } from '../lib/filters'
 import { usePhone } from '../lib/usePhone'
 import { useFilters } from '../state/filters'
+import { useUnit, useUnits } from '../state/staff'
 import { useUi } from '../state/store'
 import type { SceneMode } from '../three/Scene'
 import { FilterPanel } from '../ui/FilterPanel'
@@ -24,7 +25,8 @@ export function ExplorePage() {
   const webgl = useMemo(() => hasWebGL(), [])
   const phone = usePhone()
   const filters = useFilters((s) => s.filters)
-  const matches = useMemo(() => matchingIds(filters), [filters])
+  const units = useUnits()
+  const matches = useMemo(() => matchingIds(units, filters), [units, filters])
   const [cover, setCover] = useState<'on' | 'leaving' | 'off'>('on')
   const onReady = useCallback(() => {
     setCover('leaving')
@@ -33,7 +35,7 @@ export function ExplorePage() {
 
   const flatId = params.flatId
   const floorParam = params.floor ? Number(params.floor) : null
-  const unit = getUnit(flatId)
+  const unit = useUnit(flatId)
 
   if (flatId && !unit) return <NotFound what={`Flat ${flatId}`} />
   if (floorParam !== null && !floors.includes(floorParam)) return <NotFound what={`Floor ${params.floor}`} />
@@ -123,6 +125,7 @@ export function ExplorePage() {
 
 function FloorPicker({ active, phone, matches }: { active: number | null; phone: boolean; matches: Set<string> | null }) {
   const ref = useRef<HTMLElement>(null)
+  const units = useUnits()
   // A side column reads top floor first; the phone strip reads left to right from floor 1.
   const ordered = phone ? floors : [...floors].reverse()
   const isEmpty = (f: number) => matches !== null && !units.some((u) => u.floor === f && matches.has(u.id))
@@ -165,7 +168,7 @@ function FloorPicker({ active, phone, matches }: { active: number | null; phone:
 }
 
 function FloorSummary({ floor, matches }: { floor: number; matches: Set<string> | null }) {
-  const onFloor = units.filter((u) => u.floor === floor)
+  const onFloor = useUnits().filter((u) => u.floor === floor)
   const count = (s: string) => onFloor.filter((u) => u.status === s).length
   return (
     <section className="floor-summary" aria-live="polite">
@@ -216,7 +219,7 @@ function StatusKey() {
 
 function HoverCard() {
   const hover = useUi((s) => s.hover)
-  const unit = getUnit(hover?.id)
+  const unit = useUnit(hover?.id)
   if (!hover || !unit) return null
   return (
     <div className="hovercard" style={{ left: Math.min(hover.x + 14, window.innerWidth - 270), top: Math.min(hover.y + 14, window.innerHeight - 70) }} role="status">

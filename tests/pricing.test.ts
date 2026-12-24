@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import lockedJson from '../data/prices.locked.json'
 import projectJson from '../data/project.json'
 import unitTypesJson from '../data/unit-types.json'
 import unitsJson from '../data/units.json'
-import { isPlaceholder, isSampleData, rateNote, units } from '../src/data'
+import { isPlaceholder, isSampleData, units } from '../src/data'
 import { validateData } from '../src/data/validate'
 
 const check = (change: (u: typeof unitsJson) => unknown) => {
@@ -13,10 +14,10 @@ const check = (change: (u: typeof unitsJson) => unknown) => {
 const flat = (id: string) => units.find((u) => u.id === id)!
 
 describe('prices', () => {
-  it("follow the owner's rate of 3,200 per sq ft of super built-up area, the same on every floor", () => {
-    expect(unitsJson.pricePerSqft).toBe(3200)
-    for (const u of units) if (!u.part) expect(u.price, u.id).toBe(u.type === '3BHK' ? 3_904_000 : 2_876_800)
-    expect(projectJson.pricing.show).toBe(true)
+  it('are nowhere in the public files: only whether a flat has one', () => {
+    for (const u of unitsJson.units) expect(['rate', null], u.id).toContain(u.price)
+    expect(JSON.stringify(unitsJson)).not.toMatch(/pricePerSqft/)
+    expect(Object.keys(lockedJson).sort()).toEqual(['data', 'iv', 'rounds', 'salt'])
   })
 
   it('stay blank for a divided flat, whose area is not known', () => {
@@ -39,20 +40,13 @@ describe('prices', () => {
     expect(isPlaceholder('units.status')).toBe(false)
   })
 
-  it('can be set for a single flat, or left as "on request"', () => {
-    expect(check((u) => Object.assign(u.units[0]!, { price: 2_400_000 }))).toEqual([])
+  it('are refused in the public file, with the flat named', () => {
     expect(check((u) => Object.assign(u.units[0]!, { price: null }))).toEqual([])
+    expect(check((u) => Object.assign(u.units[0]!, { price: 2_400_000 })).join()).toMatch(/1A.*price.*private/)
+    expect(check((u) => Object.assign(u, { pricePerSqft: 1000 })).join()).toMatch(/pricePerSqft/)
   })
 
-  it('say how they were worked out, but only for a flat sold at the rate', () => {
-    expect(rateNote(flat('7A'))).toBe('₹3,200 × 1,220 sq ft super built-up area')
-    expect(rateNote({ ...flat('7A'), price: 2_400_000 })).toBeNull()
-    expect(rateNote(flat('1F1'))).toBeNull()
-  })
-
-  it('are refused, with the flat named, when they cannot be worked out or are mistyped', () => {
+  it('need the super built-up area of the type', () => {
     expect(check((u) => delete (u.superBuiltUpArea as Record<string, number>)['3BHK']).join()).toMatch(/3BHK.*superBuiltUpArea/)
-    expect(check((u) => Object.assign(u, { pricePerSqft: null })).join()).toMatch(/pricePerSqft/)
-    expect(check((u) => Object.assign(u.units[0]!, { price: '23 lakh' })).join()).toMatch(/1A.*price/)
   })
 })

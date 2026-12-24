@@ -40,7 +40,9 @@ test('demo mode says the enquiry was not sent, and nothing leaves the site', asy
   await expect(page.getByLabel('Your name')).toHaveValue('Test Buyer')
 
   const own = new URL(page.url()).host
-  expect(seen.filter((r) => r.host !== own || r.method !== 'GET')).toEqual([])
+  // Reading the shared booking list is fine: a plain GET, with nothing about the visitor.
+  const read = (r: (typeof seen)[number]) => r.method === 'GET' && [own, 'bookings.test'].includes(r.host)
+  expect(seen.filter((r) => !read(r))).toEqual([])
   const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
   expect(stored).not.toContain('Test Buyer')
   expect(stored).not.toContain('98300')

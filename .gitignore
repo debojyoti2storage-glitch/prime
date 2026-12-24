@@ -14,3 +14,6 @@ dist-lead*
 /PLACEHOLDERS.md
 /PROGRESS.md
 /.claude/
+
+# The staff password, the rate and the ready-made booking script: never on GitHub
+/private/

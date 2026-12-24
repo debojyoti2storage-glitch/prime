@@ -5,6 +5,7 @@ import { units } from '../data'
 import type { Status } from '../data/schema'
 import { LOOKS } from '../lib/daylight'
 import { prefersReducedMotion } from '../lib/env'
+import { useUnits } from '../state/staff'
 import { useUi } from '../state/store'
 import { hoodBoxes, paneBoxes, pipeBoxes, plainPaneBoxes, plainRailingBoxes, plainWallBoxes, trimBoxes, wallBoxes } from './facade'
 import { hoodShape, paneGeometry, paneMaterial, plasterGeometry, plasterMaterial, wallShape, type FacadeDials } from './facadeMaterials'
@@ -181,6 +182,7 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, painted =
 
   // Real paint, except where a flat's colour has something to say.
   const showStatus = useUi((s) => s.showStatus)
+  const live = useUnits()
   useLayoutEffect(() => {
     const tint = facade.wallShape.getAttribute('aTint')
     const colourOf = (u: (typeof units)[number]) => {
@@ -193,7 +195,7 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, painted =
       if (matches) return COLORS.strong[u.status]
       return showStatus ? COLORS.tint[u.status] : null
     }
-    const colours = units.map(colourOf)
+    const colours = live.map(colourOf)
     facade.boxes.walls.forEach(({ unit }, i) => {
       const c = colours[unit]
       if (c) tint.setXYZW(i, c.r, c.g, c.b, 1)
@@ -201,7 +203,7 @@ export function Building({ focusFloor, selectedId, hoveredId, matches, painted =
     })
     tint.needsUpdate = true
     invalidate()
-  }, [facade, selectedId, hoveredId, focusFloor, matches, painted, showStatus, invalidate])
+  }, [facade, selectedId, hoveredId, focusFloor, matches, painted, showStatus, live, invalidate])
 
   // Rooms behind the glass by day, lamplight in some of them in the evening.
   const time = useUi((s) => s.time)

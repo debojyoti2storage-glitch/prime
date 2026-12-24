@@ -29,6 +29,8 @@ export default defineConfig({
     },
   ],
   webServer: externalUrl ? undefined : {
+    // Never the real booking list: the staff tests answer this address themselves.
+    env: { VITE_BOOKINGS_URL: 'https://bookings.test/exec' },
     command: 'npx vite build && npx vite preview --port 4174 --strictPort',
     port: 4174,
     reuseExistingServer: false,

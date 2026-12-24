@@ -8,6 +8,8 @@ import { ExplorePage } from './pages/ExplorePage'
 import { InsidePage } from './pages/InsidePage'
 import { ListPage } from './pages/ListPage'
 import { ShortlistPage } from './pages/ShortlistPage'
+import { useStaff } from './state/staff'
+import { StaffDialog } from './ui/StaffDialog'
 
 /** Sends "7c" and the older "703" to the proper address, /flat/7C. */
 function FlatAddress({ children }: { children: ReactNode }) {
@@ -23,7 +25,21 @@ export default function App() {
   useEffect(() => {
     document.title = pageTitle(pathname)
   }, [pathname])
+  // The newest bookings: at the start, and when someone comes back to a page left open.
+  useEffect(() => {
+    let last = Date.now()
+    void useStaff.getState().refresh()
+    const again = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60_000) return
+      last = Date.now()
+      void useStaff.getState().refresh()
+    }
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [])
   return (
+    <>
+    <StaffDialog />
     <Routes>
       {/* The same wrapper on all three keeps the 3D scene alive when moving between them. */}
       <Route path="/" element={<FlatAddress><ExplorePage /></FlatAddress>} />
@@ -36,5 +52,6 @@ export default function App() {
       <Route path="/enquire" element={<EnquirePage />} />
       <Route path="*" element={<ListPage />} />
     </Routes>
+    </>
   )
 }

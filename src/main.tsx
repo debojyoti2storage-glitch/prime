@@ -6,6 +6,7 @@ import './styles.css'
 import './styles/choose.css'
 import './styles/compare.css'
 import './styles/enquire.css'
+import './styles/staff.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

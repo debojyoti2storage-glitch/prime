@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { getUnit, project, typeLabel } from '../data'
+import { project, typeLabel } from '../data'
 import type { Unit } from '../data/schema'
 import type { Lead } from '../lib/enquiry'
 import { flatsFromParam } from '../lib/shortlist'
+import { useUnits } from '../state/staff'
 import { ContactButtons } from '../ui/ContactButtons'
 import { EnquiryForm } from '../ui/EnquiryForm'
 import { LegalNote } from '../ui/LegalNote'
@@ -24,7 +25,8 @@ export function EnquirePage() {
   const [sent, setSent] = useState<Lead | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const ids = flatsFromParam(params.get('flats'))
-  const flats = ids.flatMap((id) => getUnit(id) ?? [])
+  const units = useUnits()
+  const flats = ids.flatMap((id) => units.find((u) => u.id === id) ?? [])
 
   // The form has gone, so take keyboard and screen-reader users to the thank-you.
   useEffect(() => {

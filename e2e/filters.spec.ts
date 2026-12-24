@@ -7,12 +7,10 @@ interface Flat {
   floor: number
   facing: string
   carpetArea: number | null
-  price: number | 'rate' | null
   status: string
 }
-const file = JSON.parse(readFileSync('data/units.json', 'utf8')) as { pricePerSqft: number; superBuiltUpArea: Record<string, number>; units: Flat[] }
-const pricesShown = (JSON.parse(readFileSync('data/project.json', 'utf8')) as { pricing: { show: boolean } }).pricing.show
-const flats = file.units.map((u) => ({ ...u, price: u.price === 'rate' ? file.superBuiltUpArea[u.type]! * file.pricePerSqft : u.price }))
+const file = JSON.parse(readFileSync('data/units.json', 'utf8')) as { units: Flat[] }
+const flats = file.units
 const count = (test: (u: (typeof flats)[number]) => boolean) => flats.filter(test).length
 
 const rows = (page: Page) => page.locator('table.flats tbody tr')
@@ -50,21 +48,12 @@ test('list: floor range never crosses', async ({ page }) => {
   await expect(rows(page)).toHaveCount(count((u) => u.floor === 4))
 })
 
-test('list: highest price and facing', async ({ page }) => {
+test('list: facing', async ({ page }) => {
   await openList(page)
-  const price = page.getByLabel('Highest price')
-  let max = Infinity
-  if (pricesShown) {
-    await price.selectOption({ index: 1 })
-    max = Number(await price.inputValue())
-    expect(max).toBeGreaterThan(0)
-  } else await expect(price).toHaveCount(0)
-  const cheap = (u: (typeof flats)[number]) => u.price === null || u.price <= max
-  await expect(rows(page)).toHaveCount(count(cheap))
   // Only the directions that occur, plus "any".
   await expect(page.getByLabel('Facing').locator('option')).toHaveCount(new Set(flats.map((u) => u.facing)).size + 1)
   await page.getByLabel('Facing').selectOption({ label: 'North-east' })
-  await expect(rows(page)).toHaveCount(count((u) => cheap(u) && u.facing === 'NE'))
+  await expect(rows(page)).toHaveCount(count((u) => u.facing === 'NE'))
 })
 
 test('list: search works together with the filters, and an empty result can be reset', async ({ page }) => {

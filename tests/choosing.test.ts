@@ -5,17 +5,21 @@ import unitsFile from '../data/units.json'
 import { flatIdFrom, getUnit, project, typeLabel, units } from '../src/data'
 import { validateData } from '../src/data/validate'
 import { NO_FILTERS, activeFilters, budgetSteps, matchesFilters, matchesSearch, matchingIds, withFloor } from '../src/lib/filters'
+import { liveUnits } from '../src/lib/liveUnits'
 import { flatsFromParam, similarAvailable, toggled } from '../src/lib/shortlist'
 import { checkLead, cleanPhone, enquiryText, submitLead, whatsappLink, type Lead } from '../src/lib/enquiry'
 
 const LAKH = 100_000
+/** As staff see them, at a made-up rate. */
+const priced = liveUnits({}, { pricePerSqft: 2500, flatPrices: {} })
+const amount = (u: { price: unknown }) => (typeof u.price === 'number' ? u.price : 0)
 const count = (f: Partial<typeof NO_FILTERS>) => units.filter((u) => matchesFilters(u, { ...NO_FILTERS, ...f })).length
 
 describe('filters', () => {
   it('match every flat when nothing is chosen', () => {
     expect(count({})).toBe(units.length)
     expect(activeFilters(NO_FILTERS)).toBe(0)
-    expect(matchingIds(NO_FILTERS)).toBeNull()
+    expect(matchingIds(units, NO_FILTERS)).toBeNull()
   })
 
   it('narrow by type, floors and availability together', () => {
@@ -23,16 +27,19 @@ describe('filters', () => {
     expect(count({ minFloor: 3, maxFloor: 5 })).toBe(24)
     expect(count({ availableOnly: true })).toBe(units.filter((u) => u.status === 'available').length)
     const both = units.filter((u) => u.type === '2BHK' && u.floor === 7 && u.status === 'available')
-    expect([...matchingIds({ ...NO_FILTERS, type: '2BHK', minFloor: 7, maxFloor: 7, availableOnly: true })!]).toEqual(both.map((u) => u.id))
+    expect([...matchingIds(units, { ...NO_FILTERS, type: '2BHK', minFloor: 7, maxFloor: 7, availableOnly: true })!]).toEqual(both.map((u) => u.id))
   })
 
   it('narrow by facing and by highest price', () => {
     expect(count({ facing: 'SE' })).toBe(units.filter((u) => u.facing === 'SE').length)
-    expect(units.filter((u) => matchesFilters(u, { ...NO_FILTERS, maxPrice: 30 * LAKH })).every((u) => u.price! <= 30 * LAKH)).toBe(true)
+    const cheap = priced.filter((u) => matchesFilters(u, { ...NO_FILTERS, maxPrice: 25 * LAKH }))
+    expect(cheap.length).toBeLessThan(units.length)
+    expect(cheap.every((u) => amount(u) <= 25 * LAKH)).toBe(true)
   })
 
   it('keep a flat without a price: nobody can say it is over budget', () => {
     expect(matchesFilters({ ...units[0]!, price: null }, { ...NO_FILTERS, maxPrice: LAKH })).toBe(true)
+    expect(matchesFilters({ ...units[0]!, price: 'locked' }, { ...NO_FILTERS, maxPrice: LAKH })).toBe(true)
   })
 
   it('count a floor range as one filter', () => {
@@ -45,14 +52,14 @@ describe('filters', () => {
   })
 
   it('offer a short list of round budgets that covers the dearest flat', () => {
-    const steps = budgetSteps(units)
-    const prices = units.map((u) => u.price!)
+    const steps = budgetSteps(priced)
+    const prices = priced.map(amount).filter(Boolean)
     expect(steps.length).toBeGreaterThan(2)
     expect(steps.length).toBeLessThanOrEqual(8)
     expect(steps.every((s) => s % LAKH === 0)).toBe(true)
     expect(steps[0]).toBeGreaterThanOrEqual(Math.min(...prices))
     expect(steps.at(-1)).toBeGreaterThanOrEqual(Math.max(...prices))
-    expect(budgetSteps(units.map((u) => ({ ...u, price: null })))).toEqual([])
+    expect(budgetSteps(units), 'hidden prices must not show through').toEqual([])
   })
 })
 
@@ -101,7 +108,7 @@ describe('shortlist and compare', () => {
 
   it('suggests available flats of the same type, nearest floor first', () => {
     const unit = getUnit('7C')!
-    const found = similarAvailable(unit)
+    const found = similarAvailable(units, unit)
     expect(found).toHaveLength(3)
     expect(found.every((u) => u.type === unit.type && u.status === 'available' && u.id !== unit.id)).toBe(true)
     const gaps = found.map((u) => Math.abs(u.floor - unit.floor))
