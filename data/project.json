@@ -27,6 +27,7 @@
     "text": "Book a 3 BHK flat and get a 50-inch LED TV and a 1.5 ton AC",
     "terms": "Terms and conditions apply"
   },
+  "festive": { "show": true, "until": "2027-01-10" },
   "rera": {
     "number": null,
     "validUntil": null,

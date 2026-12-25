@@ -24,7 +24,7 @@ const only = process.argv[2]
 
 /** Opens a view in full quality and waits for its finest picture. */
 async function open(page: Page, path: string, more = '') {
-  await page.goto(`http://localhost:4186${path}?quality=full&still=20${more}`)
+  await page.goto(`http://localhost:4186${path}?quality=full&still=20&festive=no${more}`)
   await page.waitForFunction(() => {
     const s = (window as unknown as { __scene?: { settled(): boolean; refined(): boolean } }).__scene
     return s?.settled() && s.refined()

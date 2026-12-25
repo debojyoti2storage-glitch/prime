@@ -18,3 +18,8 @@ export async function flatScreenPos(page: Page, id: string) {
   expect(pos).not.toBeNull()
   return pos!
 }
+
+/** For tests that do not depend on the window size: a small one draws faster. */
+export async function smallWindow(page: Page) {
+  if (page.viewportSize()!.width > 640) await page.setViewportSize({ width: 640, height: 480 })
+}

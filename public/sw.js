@@ -3,7 +3,7 @@
  * Only files whose name changes with their content (/assets/) are kept: prices and pages always come fresh.
  */
 const STORE = 'files-1'
-const MOST = 40
+const MOST = 90
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))

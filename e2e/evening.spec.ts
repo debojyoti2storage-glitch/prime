@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { waitForScene } from './helpers'
+import { waitForScene, smallWindow } from './helpers'
 
 interface Hooks {
   time(): string
@@ -31,6 +31,7 @@ test('the evening switch works on the building, and stays on inside a flat', asy
 })
 
 test('switching day and evening in walk mode uses no extra memory', async ({ page }) => {
+  await smallWindow(page)
   await page.goto('/flat/7C/walk')
   await waitForScene(page)
   const press = async () => {

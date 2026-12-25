@@ -4,10 +4,10 @@
  * the rectangle it has in data/unit-types.json, so plan, 3D and collision agree.
  */
 import type { Furniture, UnitType } from '../data/schema'
-import type { Material, Part } from './interior'
+import type { Material, ModelName, Part } from './interior'
 
 type Kind = Furniture['kind']
-interface Piece extends Pick<Part, 'shape' | 'radius' | 'yaw' | 'lean' | 'taper' | 'tile' | 'fine'> {
+export interface Piece extends Pick<Part, 'shape' | 'radius' | 'yaw' | 'lean' | 'taper' | 'tile' | 'rumple' | 'fine' | 'model' | 'standIn'> {
   u: number
   v: number
   w: number
@@ -15,35 +15,40 @@ interface Piece extends Pick<Part, 'shape' | 'radius' | 'yaw' | 'lean' | 'taper'
   y0: number
   y1: number
   mat: Material
+  overhang?: number
 }
 
-const box = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material): Piece => ({ u, v, w, d, y0, y1, mat })
+export const box = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material): Piece => ({ u, v, w, d, y0, y1, mat })
 /** `taper` is the width of the top compared with the foot. */
-const cyl = (cu: number, cv: number, dia: number, y0: number, y1: number, mat: Material, taper = 1): Piece => ({
+export const cyl = (cu: number, cv: number, dia: number, y0: number, y1: number, mat: Material, taper = 1): Piece => ({
   u: cu - dia / 2, v: cv - dia / 2, w: dia, d: dia, y0, y1, mat, shape: 'cylinder', taper,
 })
-const ball = (cu: number, cv: number, dia: number, y0: number, mat: Material): Piece => ({
+export const ball = (cu: number, cv: number, dia: number, y0: number, mat: Material): Piece => ({
   u: cu - dia / 2, v: cv - dia / 2, w: dia, d: dia, y0, y1: y0 + dia, mat, shape: 'ball',
 })
 /** A mattress or padded panel: a box with rounded edges. `back` tilts the top backwards. */
-const soft = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material, radius: number, back = 0): Piece => ({
+export const soft = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material, radius: number, back = 0): Piece => ({
   ...box(u, v, w, d, y0, y1, mat), shape: 'soft', radius: Math.min(radius, w * 0.49, d * 0.49, (y1 - y0) * 0.49), lean: back ? { x: 0, z: -back } : undefined,
 })
 /** A loose cushion, thin at its edges. */
-const pillow = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material, back = 0): Piece => ({
+export const pillow = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material, back = 0): Piece => ({
   ...box(u, v, w, d, y0, y1, mat), shape: 'pillow', lean: back ? { x: 0, z: -back } : undefined,
 })
-const drape = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material): Piece => ({ ...box(u, v, w, d, y0, y1, mat), shape: 'drape' })
+export const drape = (u: number, v: number, w: number, d: number, y0: number, y1: number, mat: Material): Piece => ({ ...box(u, v, w, d, y0, y1, mat), shape: 'drape' })
 const fine = (p: Piece): Piece => ({ ...p, fine: true })
+/** A ready-made model fitted into a box; `yaw` turns it away from the front of the piece. */
+const model = (name: ModelName, u: number, v: number, w: number, d: number, y0: number, y1: number, yaw = 0): Piece => ({ ...box(u, v, w, d, y0, y1, 'wood'), model: name, yaw })
+/** Shapes that stand in for a model until it has arrived. */
+const until = (name: ModelName, pieces: Piece[]): Piece[] => pieces.map((p) => ({ ...p, standIn: name }))
 /** Four round legs, set in from the corners and thinner at the foot. */
 const legs = (u: number, v: number, w: number, d: number, top: number, mat: Material = 'wood', dia = 0.04, inset = 0.03): Piece[] =>
   [u + inset + dia / 2, u + w - inset - dia / 2].flatMap((x) => [v + inset + dia / 2, v + d - inset - dia / 2].map((z) => cyl(x, z, dia * 0.65, 0, top, mat, 1.5)))
 /** Upright leaves growing from one pot, bending outwards. */
-const leaves = (cu: number, cv: number, count: number, reach: number, y0: number, height: number): Piece[] =>
+const leaves = (cu: number, cv: number, count: number, reach: number, y0: number, height: number, breadth = 0.13): Piece[] =>
   Array.from({ length: count }, (_, i) => {
     const yaw = i * 2.4
     const out = reach * (0.25 + 0.75 * ((i * 0.618) % 1))
-    const wide = height * 0.13
+    const wide = height * breadth
     const [u, v] = [cu + Math.sin(yaw) * reach * 0.1, cv + Math.cos(yaw) * reach * 0.1]
     return {
       ...box(u - wide / 2, v - 0.004, wide, 0.008, y0, y0 + height * (1.05 - 0.5 * (out / reach)), i % 3 ? 'leaf' : 'leafLight'),
@@ -53,56 +58,89 @@ const leaves = (cu: number, cv: number, count: number, reach: number, y0: number
 /** The same thing `count` times, side by side. */
 const times = (count: number, make: (i: number) => Piece | Piece[]): Piece[] => Array.from({ length: count }, (_, i) => make(i)).flat()
 
-function chair(u: number, v: number, w: number, d: number, backAtFront = false): Piece[] {
+function chair(u: number, v: number, w: number, d: number, backAtFront = false, seat: Material = 'rust'): Piece[] {
   const s = backAtFront ? -1 : 1
   const back = backAtFront ? v + d - 0.045 : v
   return [
     ...legs(u, v, w, d, 0.42, 'darkWood', 0.036),
     box(u + 0.02, v + 0.02, w - 0.04, d - 0.04, 0.395, 0.43, 'darkWood'),
-    soft(u, v, w, d, 0.42, 0.49, 'cushion', 0.032),
-    soft(u + 0.01, back, w - 0.02, 0.045, 0.56, 0.9, 'cushion', 0.022, s * 0.012),
-    ...[u + 0.06, u + w - 0.09].map((x) => box(x, back + 0.01, 0.03, 0.024, 0.43, 0.62, 'darkWood')),
+    soft(u, v, w, d, 0.42, 0.49, seat, 0.032),
+    // A slatted back in light wood.
+    ...[u + 0.015, u + w - 0.05].map((x) => ({ ...box(x, back + 0.008, 0.035, 0.03, 0.43, 0.94, 'oak' as const), lean: { x: 0, z: s * -0.012 } })),
+    ...times(4, (i) => ({ ...box(u + 0.075 + (i * (w - 0.18)) / 3, back + 0.014, 0.03, 0.016, 0.5, 0.88, 'oak' as const), lean: { x: 0, z: s * -0.01 } })),
+    soft(u + 0.01, back + (s > 0 ? 0 : 0.004), w - 0.02, 0.04, 0.86, 0.95, 'oak', 0.012),
   ]
 }
+
+/** Shirts and dresses on a rail, seen from above when the flat is cut open. */
+const CLOTHES: Material[] = ['teal', 'linen', 'rust', 'screen', 'mustard', 'bedspread', 'linen', 'sage', 'book', 'accent', 'cushion', 'teal', 'screen', 'rust']
+
+/** Colours of a bed: padded headboard, blanket and cushions. */
+const BEDS: { head: Material; blanket: Material; cushions: [Material, Material] }[] = [
+  { head: 'velvet', blanket: 'knitSage', cushions: ['rust', 'printSage'] },
+  { head: 'velvet', blanket: 'knitClay', cushions: ['sage', 'printRust'] },
+  { head: 'velvet', blanket: 'knitCream', cushions: ['mustard', 'printTeal'] },
+]
 
 /** Thickness of slim cupboard handles. */
 const HANDLE = 0.012
 
-const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean) => Piece[]> = {
-  bed: (w, d) => {
+/** `bare` leaves out what belongs to a household; `style` picks the colours or pattern. */
+const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean, style: number) => Piece[]> = {
+  bed: (w, d, _bare, style) => {
+    const look = BEDS[style % BEDS.length]!
     const pair = w > 1.4
     const wide = pair ? (w - 0.2) / 2 : w - 0.24
-    const panels = pair ? 4 : 3
     const heads = pair ? [0.07, 0.13 + wide] : [0.12]
     return [
       ...legs(0.02, 0.05, w - 0.04, d - 0.08, 0.12, 'darkWood', 0.06, 0.05),
       soft(0.01, 0.05, w - 0.02, d - 0.07, 0.1, 0.27, 'wood', 0.02),
-      soft(0, 0, w, 0.04, 0.05, 1.06, 'wood', 0.012),
-      ...times(panels, (i) => soft((i * w) / panels + 0.003, 0.03, w / panels - 0.006, 0.07, 0.3, 1.045, 'sofaLight', 0.03)),
+      // Buttoned headboard with a curved top.
+      { ...box(0, 0, w, 0.11, 0.2, 1.06, look.head), shape: 'tufted' as const },
       soft(0.03, 0.09, w - 0.06, d - 0.13, 0.26, 0.48, 'linen', 0.05),
-      // Duvet, turned back below the pillows, and a throw across the foot.
-      drape(0, 0.68, w, d - 0.69, 0.2, 0.545, 'bedspread'),
-      drape(-0.008, 0.56, w + 0.016, 0.32, 0.3, 0.561, 'linen'),
-      drape(-0.012, d - 0.6, w + 0.024, 0.38, 0.26, 0.565, 'throw'),
+      // White duvet with a patterned blanket thrown over it, full of folds.
+      { ...drape(0, 0.6, w, d - 0.61, 0.2, 0.545, 'linen'), rumple: 0.006 },
+      { ...drape(-0.014, d - 1.12, w + 0.028, 0.98, 0.24, 0.572, look.blanket), rumple: 0.05 },
       ...heads.flatMap((u) => [pillow(u, 0.12, wide, 0.42, 0.45, 0.64, 'linen'), pillow(u + 0.03, 0.13, wide - 0.06, 0.2, 0.55, 0.92, 'linen', 0.06)]),
-      ...(pair ? [pillow(w / 2 - 0.42, 0.31, 0.42, 0.17, 0.53, 0.89, 'bedspread', 0.05), pillow(w / 2 - 0.02, 0.33, 0.4, 0.16, 0.53, 0.86, 'accent', 0.05)] : [pillow(w / 2 - 0.2, 0.31, 0.4, 0.16, 0.53, 0.86, 'accent', 0.05)]),
+      ...(pair ? [pillow(w / 2 - 0.42, 0.31, 0.42, 0.17, 0.53, 0.89, look.cushions[0], 0.05), pillow(w / 2 - 0.02, 0.33, 0.4, 0.16, 0.53, 0.86, look.cushions[1], 0.05)] : [pillow(w / 2 - 0.2, 0.31, 0.4, 0.16, 0.53, 0.86, look.cushions[1], 0.05)]),
     ]
   },
   bedside: (w, d) => [
-    ...legs(0, 0, w, d, 0.14, 'darkWood', 0.032),
-    soft(0, 0, w, d, 0.14, 0.46, 'wood', 0.01),
-    ...[0.16, 0.31].map((y) => box(0.015, d, w - 0.03, 0.012, y, y + 0.135, 'cupboard')),
-    ...[0.225, 0.375].map((y) => box(w / 2 - 0.05, d + 0.01, 0.1, HANDLE, y, y + 0.01, 'metal')),
+    ...until('nightstand', [
+      ...legs(0, 0, w, d, 0.14, 'darkWood', 0.032),
+      soft(0, 0, w, d, 0.14, 0.46, 'wood', 0.01),
+      ...[0.16, 0.31].map((y) => box(0.015, d, w - 0.03, 0.012, y, y + 0.135, 'cupboard')),
+      ...[0.225, 0.375].map((y) => box(w / 2 - 0.05, d + 0.01, 0.1, HANDLE, y, y + 0.01, 'metal')),
+    ]),
+    model('nightstand', 0, 0, w, d, 0, 0.46),
     cyl(w / 2, d / 2, 0.14, 0.46, 0.474, 'metal'),
     cyl(w / 2, d / 2, 0.09, 0.474, 0.62, 'pot', 0.35),
     cyl(w / 2, d / 2, 0.25, 0.63, 0.83, 'glow', 0.72),
     fine(box(0.03, d - 0.17, 0.12, 0.15, 0.46, 0.48, 'book')),
   ],
-  wardrobe: (w, d) => {
+  // An open box, so that its inside shows when the flat is cut open. Style 1 is a pantry with shelves.
+  wardrobe: (w, d, _bare, style) => {
     const doors = Math.max(2, Math.round(w / 0.5))
     const dw = w / doors
+    const t = 0.02
+    const inner = d - 0.05
+    // Two thirds for hanging clothes, the rest for shelves.
+    const split = style === 1 ? 0 : w * 0.66
+    const hang = Math.max(0, Math.floor((split - t - 0.05) / 0.062))
+    const stacks = Math.max(1, Math.round((w - split - t * 2) / 0.3))
+    const step = (w - split - t * 2) / stacks
     return [
-      box(0, 0, w, d - 0.03, 0.06, 2.1, 'wood'),
+      ...[0, w - t, ...(split ? [split] : [])].map((u) => box(u, 0, t, d - 0.034, 0.06, 2.1, 'wood')),
+      box(t, 0, w - t * 2, 0.012, 0.06, 2.08, 'darkWood'),
+      ...[[0.06, 0.08], [2.08, 2.1]].map(([a, b]) => box(0, 0, w, d - 0.034, a!, b!, 'wood')),
+      ...(split ? [box(t, d * 0.42, split - t, 0.02, 1.9, 1.92, 'metal')] : []),
+      ...times(hang, (i) => box(t + 0.03 + i * 0.062, 0.05 + ((i * 7) % 3) * 0.02, 0.042, inner - 0.12 - ((i * 5) % 4) * 0.025, 0.55 + ((i * 3) % 4) * 0.1, 1.86, CLOTHES[(i * 5 + 1) % CLOTHES.length]!)),
+      ...[0.55, 1.08, 1.62].map((y) => box(split + t, 0.012, w - split - t * 2, inner - 0.03, y, y + 0.018, 'wood')),
+      ...times(stacks, (i) =>
+        style === 1
+          ? [0, 1].map((k) => cyl(split + t + (i + 0.5) * step, 0.15 + k * 0.2, Math.min(0.13, step * 0.6), 1.098, 1.3 - ((i + k) % 2) * 0.07, (['pot', 'accent', 'steel', 'sage', 'mustard', 'kitchenAccent'] as const)[(i * 2 + k) % 6]!))
+          : times(3, (k) => soft(split + t + i * step + 0.015, 0.06, step - 0.03, inner - 0.14, 1.098 + k * 0.075, 1.17 + k * 0.075, (['linen', 'mustard', 'teal', 'cushion', 'rust', 'bedspread'] as const)[(i * 2 + k) % 6]!, 0.02)),
+      ),
       box(0.02, 0, w - 0.04, d - 0.07, 0, 0.06, 'black'),
       box(0.005, d - 0.032, w - 0.01, 0.004, 0.065, 2.095, 'black'),
       ...times(doors, (i) => box(i * dw + 0.004, d - 0.028, dw - 0.008, 0.02, 0.07, 1.62, 'cupboard')),
@@ -127,34 +165,53 @@ const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean) => Piece[]> =
       fine(cyl(w - 0.08, 0.13, 0.075, 0.752, 0.85, 'pot', 1.15)),
     ]
   },
-  chair: (w, d) => chair(0, 0, w, d),
+  // Style 1 has arms, for the balcony.
+  chair: (w, d, _bare, style) => [
+    ...(style === 1 ? until('patiochair', chair(0, 0, w, d, false, 'mustard')) : [...until('diner', chair(0, 0, w, d)), model('diner', 0, 0, w, d, 0, 0.95)]),
+    ...(style === 1 ? [model('patiochair', 0.02, 0, w - 0.04, d, 0, 0.84)] : []),
+    ...(style === 1 ? until('patiochair', [0, w - 0.045].flatMap((u) => [soft(u, 0.03, 0.045, d - 0.06, 0.64, 0.67, 'oak', 0.012), box(u + 0.008, d - 0.08, 0.03, 0.03, 0.42, 0.64, 'oak')])) : []),
+  ],
+  'side-table': (w, d) => [
+    ...until('patiotable', [cyl(w / 2, d / 2, w * 0.6, 0, 0.02, 'black'), cyl(w / 2, d / 2, 0.035, 0.02, 0.6, 'black'), cyl(w / 2, d / 2, w, 0.6, 0.62, 'oak')]),
+    model('patiotable', 0, 0, w, d, 0, 0.62),
+    cyl(w * 0.36, d * 0.55, 0.075, 0.62, 0.705, 'ceramic', 1.15),
+    fine(cyl(w * 0.36, d * 0.55, 0.13, 0.62, 0.627, 'ceramic', 1.1)),
+    fine(box(w * 0.54, d * 0.3, 0.13, 0.18, 0.62, 0.638, 'teal')),
+  ],
+  // A reading lamp, low enough to show its shade in the view from above.
+  lamp: (w, d) => [
+    cyl(w / 2, d / 2, w * 0.72, 0, 0.025, 'bronze', 0.94),
+    cyl(w / 2, d / 2, 0.024, 0.025, 1.12, 'bronze'),
+    cyl(w / 2, d / 2, w, 1.08, 1.375, 'glow', 0.74),
+  ],
   sofa: (w, d) => {
-    const arm = 0.17
+    const arm = 0.2
     const seats = Math.max(2, Math.round((w - arm * 2) / 0.8))
     const sw = (w - arm * 2) / seats
     return [
-      ...legs(0, 0, w, d, 0.12, 'darkWood', 0.05, 0.05),
-      soft(0.02, 0.01, w - 0.04, d - 0.04, 0.1, 0.3, 'sofa', 0.035),
-      soft(0.05, 0, w - 0.1, 0.2, 0.18, 0.76, 'sofa', 0.07),
-      ...[0, w - arm].map((u) => soft(u, 0, arm, d - 0.01, 0.1, 0.6, 'sofa', 0.075)),
-      ...times(seats, (i) => soft(arm + i * sw + 0.004, 0.18, sw - 0.008, d - 0.17, 0.28, 0.465, 'sofaLight', 0.06)),
-      ...times(seats, (i) => soft(arm + i * sw + 0.01, 0.17, sw - 0.02, 0.2, 0.43, 0.86, 'sofaLight', 0.09, 0.07)),
-      pillow(arm + 0.03, 0.3, 0.44, 0.17, 0.46, 0.86, 'accent', 0.07),
-      pillow(arm + 0.3, 0.38, 0.38, 0.14, 0.46, 0.78, 'cushion', 0.06),
-      pillow(w - arm - 0.46, 0.31, 0.43, 0.17, 0.46, 0.85, 'bedspread', 0.07),
-      // A throw over one arm.
-      drape(w - arm - 0.01, d * 0.42, arm + 0.02, 0.3, 0.26, 0.612, 'throw'),
+      ...until('sofa', [
+        ...legs(0, 0, w, d, 0.12, 'darkWood', 0.05, 0.05),
+        soft(0.02, 0.01, w - 0.04, d - 0.04, 0.1, 0.3, 'sofa', 0.035),
+        soft(0.05, 0, w - 0.1, 0.2, 0.18, 0.76, 'sofa', 0.07),
+        ...[0, w - arm].map((u) => soft(u, 0, arm, d - 0.01, 0.1, 0.56, 'sofa', 0.075)),
+        ...times(seats, (i) => soft(arm + i * sw + 0.004, 0.18, sw - 0.008, d - 0.17, 0.26, 0.42, 'sofaLight', 0.06)),
+        ...times(seats, (i) => soft(arm + i * sw + 0.01, 0.17, sw - 0.02, 0.2, 0.4, 0.8, 'sofaLight', 0.09, 0.07)),
+      ]),
+      model('sofa', 0, 0, w, d, 0, 0.86),
+      pillow(arm + 0.03, 0.3, 0.44, 0.17, 0.42, 0.82, 'printRust', 0.07),
+      pillow(arm + 0.3, 0.38, 0.38, 0.14, 0.42, 0.74, 'mustard', 0.06),
+      pillow(w - arm - 0.46, 0.31, 0.43, 0.17, 0.42, 0.81, 'printSage', 0.07),
+      // A knitted throw over one arm.
+      { ...drape(w - arm - 0.02, d * 0.34, arm + 0.03, 0.4, 0.2, 0.59, 'knitSage'), rumple: 0.012 },
     ]
   },
   'coffee-table': (w, d) => [
-    ...legs(0, 0, w, d, 0.37, 'darkWood', 0.045, 0.03),
-    soft(0, 0, w, d, 0.36, 0.4, 'wood', 0.018),
-    box(0.06, 0.05, w - 0.12, d - 0.1, 0.13, 0.15, 'wood'),
-    fine(box(0.1, 0.1, 0.26, 0.2, 0.15, 0.18, 'book')),
-    box(w * 0.54, d * 0.2, 0.27, 0.2, 0.4, 0.42, 'book'),
-    box(w * 0.555, d * 0.23, 0.23, 0.165, 0.42, 0.438, 'cushion'),
-    cyl(w * 0.28, d / 2, 0.1, 0.4, 0.5, 'pot', 1.3),
-    ...leaves(w * 0.28, d / 2, 13, 0.11, 0.48, 0.2),
+    ...until('coffee', [...legs(0, 0, w, d, 0.37, 'darkWood', 0.045, 0.03), soft(0, 0, w, d, 0.36, 0.4, 'wood', 0.018)]),
+    model('coffee', 0, 0, w, d, 0, 0.4, Math.PI / 2),
+    box(w * 0.54, d * 0.2, 0.27, 0.2, 0.4, 0.42, 'teal'),
+    box(w * 0.555, d * 0.23, 0.23, 0.165, 0.42, 0.438, 'rust'),
+    ...until('smallplant', [cyl(w * 0.28, d / 2, 0.1, 0.4, 0.5, 'pot', 1.3), ...leaves(w * 0.28, d / 2, 13, 0.11, 0.48, 0.2, 0.24)]),
+    model('smallplant', w * 0.28 - 0.085, d / 2 - 0.09, 0.17, 0.18, 0.4, 0.67),
   ],
   'tv-unit': (w, d) => {
     const tv = Math.min(w * 0.86, 1.25)
@@ -163,14 +220,20 @@ const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean) => Piece[]> =
       // Slatted wood on the wall behind the television.
       box(0, 0, w, 0.012, 0.5, 2.05, 'darkWood'),
       ...times(slats, (i) => box((i * w) / slats + 0.008, 0.012, w / slats - 0.022, 0.018, 0.5, 2.05, 'wood')),
-      soft(0, 0, w, d, 0.16, 0.48, 'wood', 0.012),
-      box(0.03, 0.03, w - 0.06, d - 0.08, 0, 0.16, 'black'),
-      ...times(3, (i) => box((i * w) / 3 + 0.006, d, w / 3 - 0.012, 0.014, 0.175, 0.465, 'cupboard')),
+      // Light strips down both sides of the slats.
+      ...[0, w - 0.014].map((u) => box(u, 0.012, 0.014, 0.02, 0.5, 2.05, 'glow')),
+      ...until('sideboard', [
+        soft(0, 0, w, d, 0.16, 0.48, 'wood', 0.012),
+        box(0.03, 0.03, w - 0.06, d - 0.08, 0, 0.16, 'black'),
+        ...times(3, (i) => box((i * w) / 3 + 0.006, d, w / 3 - 0.012, 0.014, 0.175, 0.465, 'cupboard')),
+      ]),
+      model('sideboard', 0, 0, w, d, 0, 0.48),
       soft((w - tv) / 2, 0.035, tv, 0.045, 0.78, 0.78 + tv * 0.57, 'black', 0.008),
-      box((w - tv) / 2 + 0.012, 0.0805, tv - 0.024, 0.002, 0.795, 0.77 + tv * 0.57, 'screen'),
+      box((w - tv) / 2 + 0.012, 0.0805, tv - 0.024, 0.002, 0.795, 0.77 + tv * 0.57, 'tv'),
       soft(w / 2 - 0.4, d * 0.35, 0.8, 0.07, 0.48, 0.54, 'black', 0.02),
-      cyl(0.13, d / 2, 0.09, 0.48, 0.6, 'pot', 1.35),
-      ...leaves(0.13, d / 2, 13, 0.1, 0.58, 0.26),
+      ...until('vase', [cyl(0.13, d / 2, 0.09, 0.48, 0.6, 'pot', 1.35)]),
+      model('vase', 0.03, d / 2 - 0.1, 0.2, 0.2, 0.48, 0.76),
+      ...leaves(0.13, d / 2, 11, 0.12, 0.72, 0.3, 0.12),
       ...times(4, (i) => fine(box(w - 0.24 + i * 0.03, d * 0.3, 0.026, 0.15, 0.48, 0.66 + (i % 2) * 0.03, (['book', 'accent', 'cushion', 'bedspread'] as const)[i]!))),
     ]
   },
@@ -182,16 +245,24 @@ const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean) => Piece[]> =
       soft(0.1, 0.29, w - 0.2, d - 0.58, 0.722, 0.76, 'wood', 0.018),
       box(0.18, 0.36, w - 0.36, d - 0.72, 0.65, 0.722, 'darkWood'),
       ...legs(0.1, 0.29, w - 0.2, d - 0.58, 0.722, 'darkWood', 0.07, 0.05),
-      ...seats.flatMap((u) => [...chair(u, 0, cw, 0.45), ...chair(u, d - 0.45, cw, 0.45, true)]),
+      ...until('diner', seats.flatMap((u) => [...chair(u, 0, cw, 0.45), ...chair(u, d - 0.45, cw, 0.45, true)])),
+      ...seats.flatMap((u) => [model('diner', u, 0, cw, 0.5, 0, 0.95), model('diner', u, d - 0.5, cw, 0.5, 0, 0.95, Math.PI)]),
       ...seats.flatMap((u) => [0.42, d - 0.42].flatMap((v) => [
         cyl(u + cw / 2, v, 0.24, 0.76, 0.772, 'ceramic', 1.08), cyl(u + cw / 2, v, 0.16, 0.772, 0.776, 'tray'),
         fine(cyl(u + cw / 2 + 0.16, v < d / 2 ? v + 0.08 : v - 0.08, 0.055, 0.76, 0.86, 'steel', 1.2)),
       ])),
-      cyl(mid.u, mid.v, 0.2, 0.76, 0.81, 'pot', 1.35),
-      ...times(5, (i) => fine(ball(mid.u + Math.cos(i * 1.26) * 0.06, mid.v + Math.sin(i * 1.26) * 0.06, 0.075, 0.795, i % 2 ? 'fruit' : 'accent'))),
+      ...until('bowl', [cyl(mid.u, mid.v, 0.2, 0.76, 0.81, 'pot', 1.35)]),
+      model('bowl', mid.u - 0.15, mid.v - 0.15, 0.3, 0.3, 0.763, 0.85),
+      ...times(5, (i) => fine(ball(mid.u + Math.cos(i * 1.26) * 0.06, mid.v + Math.sin(i * 1.26) * 0.06, 0.075, 0.795, i % 2 ? 'fruit' : 'mustard'))),
+      // A woven runner, and a lamp hanging over the table.
+      box(0.1, mid.v - 0.15, w - 0.2, 0.3, 0.76, 0.763, 'cushion'),
+      cyl(mid.u, mid.v, 0.012, 1.86, 2.79, 'black'),
+      cyl(mid.u, mid.v, 0.1, 2.77, 2.79, 'bronze'),
+      ...until('pendant', [cyl(mid.u, mid.v, 0.42, 1.6, 1.82, 'bronze', 0.3)]),
+      model('pendant', mid.u - 0.2, mid.v - 0.2, 0.4, 0.4, 1.56, 2.44),
     ]
   },
-  rug: (w, d) => [{ ...soft(0, 0, w, d, 0.012, 0.027, 'rug', 0.007) }],
+  rug: (w, d, _bare, style) => [{ ...soft(0, 0, w, d, 0.012, 0.027, 'rug', 0.007), tile: style }],
   counter: (w, d, bare) => {
     const doors = Math.max(1, Math.round(w / 0.45))
     const dw = w / doors
@@ -256,59 +327,83 @@ const BUILDERS: Record<Kind, (w: number, d: number, bare: boolean) => Piece[]> =
     soft(0.05, d - 0.012, 0.022, 0.026, 0.68, 1.04, 'metal', 0.008),
     soft(0.05, d - 0.012, 0.022, 0.026, 1.17, 1.45, 'metal', 0.008),
   ],
-  wc: (w, d) => [
-    soft(0.01, 0, w - 0.02, 0.17, 0.38, 0.78, 'ceramic', 0.04),
-    soft(0, 0, w, 0.18, 0.77, 0.81, 'ceramic', 0.018),
-    cyl(w / 2, 0.085, 0.05, 0.81, 0.818, 'steel'),
-    // Pedestal, bowl, seat and lid.
-    { ...cyl(w / 2, 0, w * 0.6, 0, 0.24, 'ceramic', 0.85), v: 0.12, d: d - 0.3 },
-    { ...cyl(w / 2, 0, w * 0.55, 0.16, 0.39, 'ceramic', 1.66), v: 0.17, d: (d - 0.17) / 1.66 + 0.1 },
-    { ...cyl(w / 2, 0, w * 0.94, 0.39, 0.405, 'ceramic'), v: 0.15, d: d - 0.15 },
-    { ...cyl(w / 2, 0, w * 0.92, 0.409, 0.428, 'ceramic', 0.97), v: 0.155, d: d - 0.16 },
-    fine(cyl(w - 0.02, 0.03, 0.02, 0.3, 0.55, 'steel')),
-  ],
+  // Hung on the wall, clear of the floor, with the flush plate above it.
+  wc: (w, d) => {
+    const from = d * 0.1
+    const bowl = (y0: number, y1: number, wide: number, long: number, taper = 1): Piece => ({ ...cyl(w / 2, 0, w * wide, y0, y1, 'ceramic', taper), v: d - long, d: long })
+    return [
+      soft(w * 0.12, 0, w * 0.76, d * 0.5, 0.17, 0.39, 'ceramic', 0.05),
+      bowl(0.14, 0.39, 0.66, d - from - 0.06, 1.38),
+      bowl(0.392, 0.405, 0.92, d - from),
+      soft(w * 0.05, 0.02, w * 0.9, d * 0.45, 0.392, 0.405, 'ceramic', 0.006),
+      bowl(0.409, 0.43, 0.9, d - from - 0.01, 0.96),
+      soft(w * 0.06, 0.03, w * 0.88, d * 0.45, 0.409, 0.43, 'ceramic', 0.01),
+      soft(w / 2 - 0.12, 0.013, 0.24, 0.014, 0.98, 1.13, 'black', 0.006),
+      ...[-0.055, 0.05].map((x) => fine(soft(w / 2 + x - 0.045, 0.026, 0.09, 0.005, 1.0, 1.11, 'metal', 0.002))),
+      cyl(w - 0.056, 0.07, 0.11, 0.62, 0.72, 'ceramic'),
+    ]
+  },
+  // A drawer in oak that hangs on the wall, a white top, black tap and a mirror with light round it.
   basin: (w, d, bare) => [
-    cyl(w / 2, d * 0.4, 0.2, 0, 0.72, 'ceramic', 0.7),
-    soft(0, 0, w, d, 0.71, 0.84, 'ceramic', 0.055),
-    { ...cyl(w / 2, d * 0.55, w * 0.76, 0.84, 0.8415, 'tray'), d: d * 0.62, v: d * 0.27 },
-    { ...cyl(w / 2, d * 0.55, w * 0.62, 0.8415, 0.8425, 'metal'), d: d * 0.48, v: d * 0.34 },
-    cyl(w / 2, d * 0.56, 0.035, 0.8425, 0.8445, 'steel'),
-    cyl(w / 2, 0.07, 0.036, 0.84, 0.96, 'steel', 0.85),
-    soft(w / 2 - 0.011, 0.06, 0.022, 0.14, 0.945, 0.965, 'steel', 0.009),
+    soft(0, 0.012, w, d - 0.02, 0.46, 0.79, 'oak', 0.008),
+    box(0.004, d - 0.0075, w - 0.008, 0.006, 0.47, 0.775, 'oak'),
+    box(0.004, d - 0.012, w - 0.008, 0.006, 0.776, 0.79, 'black'),
+    soft(-0.005, 0.012, w + 0.01, d - 0.012, 0.79, 0.86, 'ceramic', 0.012),
+    soft(w * 0.16, d * 0.3, w * 0.68, d * 0.56, 0.859, 0.862, 'tray', 0.001),
+    soft(w * 0.19, d * 0.34, w * 0.62, d * 0.48, 0.861, 0.8635, 'ceramic', 0.001),
+    cyl(w / 2, d * 0.58, 0.035, 0.8635, 0.866, 'black'),
+    cyl(w / 2, 0.075, 0.034, 0.86, 1.02, 'black'),
+    soft(w / 2 - 0.012, 0.07, 0.024, 0.16, 0.985, 1.01, 'black', 0.009),
+    fine(cyl(w / 2 + 0.03, 0.075, 0.016, 1.0, 1.05, 'black')),
     ...(bare
       ? []
       : [
-          box(-0.012, 0, w + 0.024, 0.014, 1.138, 1.832, 'darkWood'),
-          box(0, 0.014, w, 0.006, 1.15, 1.82, 'mirror' as const),
-          box(0, 0.012, w, 0.1, 1.06, 1.072, 'steel'),
-          fine(cyl(0.08, 0.065, 0.05, 1.072, 1.19, 'accent', 0.85)),
-          fine(cyl(0.16, 0.065, 0.06, 1.072, 1.15, 'ceramic')),
+          soft(-0.012, 0.012, w + 0.024, 0.02, 1.09, 1.9, 'glow', 0.008),
+          box(0, 0.033, w, 0.008, 1.105, 1.885, 'mirror' as const),
+          cyl(0.06, 0.09, 0.055, 0.86, 0.98, 'kitchenAccent', 0.9),
+          cyl(0.06, 0.09, 0.02, 0.98, 1.02, 'black'),
+          ...until('smallplant', [cyl(w - 0.07, 0.1, 0.07, 0.86, 0.93, 'pot', 1.2)]),
+          model('smallplant', w - 0.135, 0.04, 0.12, 0.12, 0.86, 1.04),
         ]),
   ],
+  // Open floor behind a glass screen, rain shower and a lit shelf.
   shower: (w, d, bare) => {
     const c = w * 0.72
+    const pane = w * 0.52
     return [
-      box(0, 0, w, d, 0.012, 0.018, 'tray'),
-      cyl(w / 2, d * 0.5, 0.12, 0.018, 0.022, 'steel'),
+      box(0, 0, w, d, 0.012, 0.016, 'tray'),
+      box(0.05, 0.05, w - 0.1, 0.05, 0.016, 0.018, 'black'),
       // Tiles stand 12 mm proud of the wall.
-      cyl(c, 0.04, 0.022, 0.95, 2.02, 'steel'),
-      soft(c - 0.011, 0.03, 0.022, 0.3, 2.0, 2.022, 'steel', 0.009),
-      cyl(c, 0.31, 0.2, 1.975, 1.99, 'steel', 0.92),
-      soft(c - 0.09, 0.014, 0.18, 0.045, 1.05, 1.1, 'steel', 0.018),
-      ...[-0.11, 0.11].map((x) => cyl(c + x, 0.04, 0.045, 1.05, 1.1, 'steel')),
-      fine(soft(c - 0.012, 0.03, 0.024, 0.13, 0.62, 0.644, 'steel', 0.01)),
+      cyl(c, 0.034, 0.02, 0.98, 2.08, 'black'),
+      soft(c - 0.01, 0.026, 0.02, Math.min(0.36, d * 0.5), 2.07, 2.09, 'black', 0.008),
+      cyl(c, Math.min(0.36, d * 0.5), 0.24, 2.035, 2.05, 'black', 0.94),
+      soft(c - 0.07, 0.014, 0.14, 0.03, 0.98, 1.16, 'black', 0.008),
+      cyl(c, 0.055, 0.05, 1.04, 1.09, 'metal'),
+      soft(c + 0.11, 0.03, 0.03, 0.03, 1.1, 1.32, 'black', 0.012),
+      box(0, d - 0.016, pane, 0.008, 0.03, 2.02, 'glass'),
+      ...[[0.016, 0.03], [2.02, 2.034]].map(([a, b]) => box(0, d - 0.02, pane, 0.016, a!, b!, 'black')),
+      box(pane, d - 0.02, 0.014, 0.016, 0.016, 2.034, 'black'),
       ...(bare
         ? []
         : [
-            box(w * 0.12, 0.05, Math.min(0.5, w * 0.36), 0.016, 1.3, 1.316, 'steel'),
-            { ...drape(w * 0.12 + 0.05, 0.034, Math.min(0.36, w * 0.26), 0.05, 0.82, 1.322, 'towel') },
+            // The shelf, with light under its upper board.
+            box(w * 0.08, 0.013, w * 0.42, 0.1, 1.06, 1.08, 'oak'),
+            box(w * 0.08, 0.013, w * 0.42, 0.1, 1.38, 1.395, 'oak'),
+            box(w * 0.09, 0.016, w * 0.4, 0.02, 1.368, 1.379, 'glow'),
+            ...times(3, (i) => cyl(w * 0.13 + i * 0.075, 0.065, 0.055, 1.08, 1.22 - i * 0.02, (['kitchenAccent', 'black', 'ceramic'] as const)[i]!, 0.9)),
+            ...leaves(w * 0.42, 0.075, 12, 0.07, 1.1, 0.17, 0.2),
+            cyl(w * 0.42, 0.065, 0.07, 1.08, 1.13, 'pot', 1.2),
           ]),
     ]
   },
   plant: (w) => [
-    cyl(w / 2, w / 2, w * 0.6, 0, 0.32, 'pot', 1.35),
-    cyl(w / 2, w / 2, w * 0.7, 0.321, 0.325, 'soil'),
-    ...leaves(w / 2, w / 2, 34, w * 0.75, 0.3, 0.95),
+    ...until('bigplant', [
+      cyl(w / 2, w / 2, w * 0.6, 0, 0.32, 'kitchenAccent', 1.35),
+      cyl(w / 2, w / 2, w * 0.7, 0.321, 0.325, 'soil'),
+      ...leaves(w / 2, w / 2, 22, w * 1.05, 0.3, 0.8, 0.27),
+    ]),
+    // Its pot fills the square on the plan; the leaves reach over it.
+    { ...model('bigplant', 0, 0, w, w, 0, 0.95), overhang: 1.75 },
   ],
   // Hung just above eye level of a seated person, over the cut of the dollhouse.
   picture: (w, d) => {
@@ -340,7 +435,7 @@ export function wallCabinet(item: Pick<Furniture, 'x' | 'z' | 'w' | 'd' | 'faces
  */
 const LOOSE: Record<Kind, boolean> = {
   bed: true, bedside: true, wardrobe: true, desk: true, chair: true, sofa: true, 'coffee-table': true, 'tv-unit': true,
-  dining: true, rug: true, fridge: true, plant: true, picture: true,
+  dining: true, lamp: true, 'side-table': true, rug: true, fridge: true, plant: true, picture: true,
   counter: false, wc: false, basin: false, shower: false,
 }
 export function isLoose(kind: Kind): boolean {
@@ -359,22 +454,24 @@ export function isSolidFurniture(item: Pick<Furniture, 'kind'>): boolean {
 
 /** The shapes of one piece. Without `furnished`, a fitting loses what belongs to a household: hob, cabinets, mirror, towel. */
 export function furnitureParts(item: Furniture, furnished = true): Part[] {
-  return place(item, (w, d) => BUILDERS[item.kind](w, d, !furnished))
+  return place(item, (w, d) => BUILDERS[item.kind](w, d, !furnished, item.style ?? 0))
 }
 
-function place(item: Pick<Furniture, 'x' | 'z' | 'w' | 'd' | 'faces' | 'room'>, build: (w: number, d: number) => Piece[]): Part[] {
+export function place(item: Pick<Furniture, 'x' | 'z' | 'w' | 'd' | 'faces' | 'room'>, build: (w: number, d: number) => Piece[]): Part[] {
   const alongX = item.faces === '+z' || item.faces === '-z'
   const width = alongX ? item.w : item.d
   const depth = alongX ? item.d : item.w
   // Which way is "forwards" on the plan, for things that tilt.
   const turn = { '+z': 0, '-z': Math.PI, '+x': Math.PI / 2, '-x': -Math.PI / 2 }[item.faces]
-  return build(width, depth).map(({ u, v, w, d, lean, ...rest }) => {
+  return build(width, depth).map(({ u, v, w, d, lean, overhang, ...rest }) => {
     const back = item.faces === '-z' || item.faces === '-x' ? depth - v - d : v
     const at = alongX
       ? { x: item.x + (item.faces === '-z' ? width - u - w : u), z: item.z + back, w, d }
       : { x: item.x + back, z: item.z + (item.faces === '+x' ? width - u - w : u), w: d, d: w }
     // A leaf bends its own way, whatever the piece faces.
     const tilt = lean && rest.shape !== 'blade' ? { x: lean.z * Math.sin(turn), z: lean.z * Math.cos(turn) } : lean
+    if (rest.model) Object.assign(rest, { yaw: turn + (rest.yaw ?? 0), taper: overhang })
+    if (rest.shape === 'tufted') Object.assign(rest, { front: { x: Math.sin(turn), z: Math.cos(turn) } })
     return { ...at, ...rest, lean: tilt, layer: 'furniture' as const, room: item.room }
   })
 }

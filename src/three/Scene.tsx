@@ -4,6 +4,8 @@ import { CameraControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { CompassTracker } from './CompassTracker'
 import { getSlot, getUnit, project, units } from '../data'
+import { FestiveBuilding } from '../festive/FestiveBuilding'
+import { isFestive } from '../festive/when'
 import { drawBudget } from '../lib/budget'
 import { LOOKS, sunDirection } from '../lib/daylight'
 import { needsLiteGraphics, prefersReducedMotion } from '../lib/env'
@@ -263,6 +265,7 @@ export default function Scene({ mode, matches, onSelectFlat, onReady }: ScenePro
         onSelect={onSelectFlat}
         offsetsRef={offsetsRef}
       />
+      {focusFloor === null && isFestive() && <FestiveBuilding lite={lite} />}
       {focusFloor !== null && <FloorLabelTracker floor={focusFloor} labels={labels} />}
       <CameraRig mode={mode} />
       <FirstPicture onPrepared={onPrepared} onReady={onReady} />

@@ -17,7 +17,15 @@ export type Material =
   | 'frame' | 'door' | 'glass' | 'mirror' | 'curtain' | 'railing' | 'plate' | 'fan'
   | 'wood' | 'darkWood' | 'oak' | 'bronze' | 'cupboard' | 'kitchenAccent' | 'granite' | 'metal' | 'steel' | 'black' | 'screen' | 'ceramic' | 'tray'
   | 'sofa' | 'sofaLight' | 'cushion' | 'accent' | 'rug' | 'linen' | 'bedspread' | 'throw' | 'towel' | 'pot' | 'soil' | 'leaf' | 'leafLight'
-  | 'art' | 'book' | 'fruit'
+  | 'art' | 'book' | 'fruit' | 'tv'
+  | 'teal' | 'rust' | 'sage' | 'mustard' | 'printRust' | 'printSage' | 'printTeal'
+  | 'tartan' | 'berry' | 'knitCream' | 'knitSage' | 'knitClay' | 'gold' | 'jute' | 'velvet'
+  | 'paperSand' | 'paperSage' | 'paperClay' | 'paperTeal'
+
+/** The files in src/assets/models; scripts/models.json says where they come from. */
+export type ModelName =
+  | 'sofa' | 'coffee' | 'diner' | 'nightstand' | 'sideboard' | 'bigplant' | 'smallplant' | 'pendant' | 'vase' | 'tea' | 'basket' | 'bowl' | 'lantern'
+  | 'patiochair' | 'patiotable'
 
 export interface Part {
   x: number
@@ -33,16 +41,24 @@ export interface Part {
    * `soft` is a box with rounded edges, `pillow` thins out to its edges, `drape` is cloth laid over a box,
    * `folds` a hanging curtain, `blade` a leaf that bends over by `lean`.
    */
-  shape?: 'box' | 'cylinder' | 'ball' | 'soft' | 'pillow' | 'drape' | 'folds' | 'blade'
+  shape?: 'box' | 'cylinder' | 'ball' | 'soft' | 'pillow' | 'drape' | 'folds' | 'blade' | 'tufted'
+  /** Which way the buttoned side of a `tufted` panel looks. */
+  front?: { x: number; z: number }
+  /** A ready-made 3D model, fitted into this box and turned by `yaw`. */
+  model?: ModelName
+  /** Drawn only until this model has arrived. */
+  standIn?: ModelName
   /** Rounding of a `soft` shape, metres. */
   radius?: number
   /** Turn around the part's own centre, radians. */
   yaw?: number
   /** How far the top is pushed sideways: makes the slanted bars of the railing. */
   lean?: { x: number; z: number }
-  /** Width of the top compared with the foot, for round shapes. */
+  /** Width of the top compared with the foot, for round shapes. How far a model may reach over its box, for models. */
   taper?: number
-  /** Which picture of a set to show, for `art`. */
+  /** Height of the folds in a `drape`, metres. */
+  rumple?: number
+  /** Which picture of a set to show, for `art` and `rug`. */
   tile?: number
   /** Small detail that weak graphics leave out. */
   fine?: boolean
@@ -177,6 +193,32 @@ function finishes(type: UnitType, furnished: boolean): Part[] {
     if (!furnished) for (const b of fillRects([hole], [inner])) out.push({ ...toXZ(b), y0: 0, y1: 0.04, mat: 'marble', layer: 'fitting' })
   }
   return out
+}
+
+/** Wallpaper behind the beds, one colour per bed style, and a deep one behind the sofa. */
+const PAPERS = ['paperSand', 'paperSage', 'paperClay'] as const
+const PAPER_T = 0.006
+
+function wallpaper(type: UnitType): Part[] {
+  return type.furniture.flatMap((item) => {
+    if (item.kind !== 'bed' && item.kind !== 'sofa') return []
+    const room = roomRect(type.rooms.find((r) => r.id === item.room)!)
+    // The wall behind its back.
+    const alongX = item.faces.endsWith('z')
+    const low = item.faces.startsWith('+')
+    const face = alongX ? (low ? room.minZ : room.maxZ) : low ? room.minX : room.maxX
+    const holes = [...type.windows.map((w) => ({ ...w, y0: WINDOW_HEAD - w.height, y1: WINDOW_HEAD })), ...type.doors.map((d) => ({ ...d, y0: 0, y1: d.height })),
+      ...[...type.openings, ...type.recesses].map((o) => ({ ...o, y0: 0, y1: OPENING_HEAD }))]
+      .map((o) => ({ ...o, r: roomRect(o) }))
+      .filter(({ r }) => (alongX ? r.minZ <= face + 0.02 && r.maxZ >= face - 0.02 : r.minX <= face + 0.02 && r.maxX >= face - 0.02))
+      .map(({ r, y0, y1 }) => ({ minX: (alongX ? r.minX : r.minZ) - 0.05, maxX: (alongX ? r.maxX : r.maxZ) + 0.05, minZ: y0 - 0.05, maxZ: y1 + 0.05 }))
+    const wall = { minX: alongX ? room.minX : room.minZ, maxX: alongX ? room.maxX : room.maxZ, minZ: 0.1, maxZ: 2.62 }
+    const at = low ? face : face - PAPER_T
+    return fillRects([wall], holes).map((r): Part => ({
+      ...(alongX ? { x: r.minX, z: at, w: r.maxX - r.minX, d: PAPER_T } : { x: at, z: r.minX, w: PAPER_T, d: r.maxX - r.minX }),
+      y0: r.minZ, y1: r.maxZ, mat: item.kind === 'sofa' ? 'paperTeal' : PAPERS[(item.style ?? 0) % 3]!, layer: 'fitting', room: item.room,
+    }))
+  })
 }
 
 const disc = (c: Vec2, dia: number, y0: number, y1: number, mat: Material, room: string, fine = false): Part => ({
@@ -449,6 +491,7 @@ export function interiorParts(type: UnitType, furnished = true): Part[] {
   return [
     ...wallParts(type),
     ...finishes(type, furnished),
+    ...(furnished ? wallpaper(type) : []),
     ...windowParts(type, furnished),
     ...doorParts(type),
     ...switches(type),
@@ -469,6 +512,8 @@ export function slabParts(type: UnitType): Part[] {
 export function cutAt(parts: Part[], height: number): Part[] {
   return parts.flatMap((p) => {
     if (p.y0 >= height - EPS) return []
+    // A model cannot be sliced: it stays whole or goes.
+    if (p.model) return p.y1 > height + 0.05 ? [] : [p]
     if (p.y1 <= height) return [p]
     if (p.layer !== 'wall') return [{ ...p, y1: height }]
     return [
@@ -532,4 +577,34 @@ export function roomLamps(type: UnitType): Lamp[] {
     z: r.z + r.d / 2,
     power: r.kind === 'verandah' ? 0.45 : r.kind === 'passage' ? 0.7 : r.kind === 'living' ? 1.25 : 1,
   }))
+}
+
+/** Small lamps sorted by room, and which of them, from and up to, each room has. */
+export function lampsByRoom(rooms: readonly Lamp[], small: readonly Lamp[]): { lamps: Lamp[]; ranges: [number, number][] } {
+  const lamps: Lamp[] = []
+  const ranges = rooms.map((r): [number, number] => {
+    const from = lamps.length
+    lamps.push(...small.filter((l) => l.room === r.room))
+    return [from, lamps.length]
+  })
+  return { lamps, ranges }
+}
+
+/** Height and strength of the small warm lamps that belong to a piece of furniture. */
+const ACCENTS: Partial<Record<UnitType['furniture'][number]['kind'], { y: number; power: number }>> = {
+  bedside: { y: 0.76, power: 1 },
+  lamp: { y: 1.22, power: 1.7 },
+  dining: { y: 1.6, power: 1.5 },
+  'tv-unit': { y: 1.25, power: 1.1 },
+  desk: { y: 1.05, power: 0.7 },
+  basin: { y: 1.4, power: 0.9 },
+}
+
+/** Lamps on tables and beside beds. They make warm pools of light on the walls near them, by day as well. */
+export function accentLamps(type: UnitType): Lamp[] {
+  return type.furniture.flatMap((f) => {
+    const a = ACCENTS[f.kind]
+    if (!a) return []
+    return [{ room: f.room, rect: roomRect(type.rooms.find((r) => r.id === f.room)!), x: f.x + f.w / 2, z: f.z + f.d / 2, ...a }]
+  })
 }

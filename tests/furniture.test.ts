@@ -23,7 +23,7 @@ describe('furniture', () => {
 
   it.each(types)('$id: beds and sofas have rounded cushions', (type) => {
     for (const item of type.furniture.filter((f) => f.kind === 'bed' || f.kind === 'sofa'))
-      expect(furnitureParts(item).filter((p) => p.shape === 'soft').length, item.id).toBeGreaterThan(3)
+      expect(furnitureParts(item).filter((p) => p.shape && ['soft', 'pillow', 'tufted'].includes(p.shape)).length, item.id).toBeGreaterThan(3)
   })
 
   it.each(types)('$id: pictures hang on bare wall, above the dollhouse cut, and never block the way', (type) => {

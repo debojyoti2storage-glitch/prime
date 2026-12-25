@@ -1,0 +1,25 @@
+{
+  "models": {
+    "sofa": { "from": "Sofa_01", "triangles": 4000, "size": 512 },
+    "coffee": { "from": "modern_coffee_table_01", "triangles": 3000, "size": 512 },
+    "diner": { "from": "dining_chair_02", "triangles": 4500, "size": 512 },
+    "nightstand": { "from": "side_table_01", "triangles": 2700, "size": 512 },
+    "sideboard": { "from": "modern_wooden_cabinet", "triangles": 7000, "size": 512 },
+    "bigplant": { "from": "potted_plant_02", "triangles": 14000, "size": 512 },
+    "smallplant": { "from": "potted_plant_04", "triangles": 3000, "size": 512 },
+    "pendant": { "from": "modern_ceiling_lamp_01", "triangles": 2500, "size": 256 },
+    "vase": { "from": "ceramic_vase_02", "triangles": 1200, "size": 256 },
+    "tea": { "from": "tea_set_01", "triangles": 9000, "size": 512 },
+    "basket": { "from": "wicker_basket_01", "triangles": 6000, "size": 512 },
+    "bowl": { "from": "wooden_bowl_01", "triangles": 1500, "size": 256 },
+    "lantern": { "from": "wooden_lantern_01", "triangles": 4000, "size": 256 },
+    "patiochair": { "from": "outdoor_table_chair_set_01", "only": "chair_01", "triangles": 2600, "size": 512 },
+    "patiotable": { "from": "outdoor_table_chair_set_01", "only": "_01_table$", "triangles": 1500, "size": 512 }
+  },
+  "surfaces": {
+    "linen": { "from": "rough_linen", "size": 512, "grey": true },
+    "knit": { "from": "curly_teddy_natural", "size": 512, "grey": true },
+    "oak": { "from": "oak_veneer_01", "size": 512, "grey": true },
+    "jute": { "from": "hessian_380", "size": 512, "grey": true }
+  }
+}

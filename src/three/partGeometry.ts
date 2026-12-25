@@ -6,18 +6,21 @@ import { TILE_TOP, fillRects, type Material, type Part } from '../lib/interior'
 
 /** Colours, stored per corner, so that things with the same shine share one mesh. */
 const COLOURS: Partial<Record<Material, string>> = {
-  wall: '#f4efe5', cap: '#4a4742', slab: '#cfc9bd', ceiling: '#fbf9f4', cove: '#eadfce', plate: '#f6f5f1', fan: '#4a3327',
-  frame: '#33251f', curtain: '#a8937c', railing: '#26282b',
+  wall: '#f4efe5', cap: '#f3eee4', slab: '#cfc9bd', ceiling: '#fbf9f4', cove: '#eadfce', plate: '#f6f5f1', fan: '#4a3327',
+  frame: '#33251f', curtain: '#a98662', railing: '#26282b',
   wood: '#a87b54', oak: '#d6a26c', bronze: '#6e5a45', darkWood: '#523727', cupboard: '#e4dccd', kitchenAccent: '#a4552f', granite: '#1c1d20', metal: '#b4b7ba', steel: '#d4d7d9',
   black: '#1b1c1f', screen: '#0c0e12', ceramic: '#fafaf8', tray: '#cfd2d0',
-  sofa: '#8b7f73', sofaLight: '#a09488', cushion: '#e2d6c1', accent: '#c07a3c',
-  linen: '#f7f3ec', bedspread: '#6f8798', throw: '#b98a62', towel: '#7f9ea0', pot: '#d9cbb8', soil: '#4a382b', leaf: '#4c7a45', leafLight: '#79a158',
+  sofa: '#d9cdb9', sofaLight: '#e8dfce', cushion: '#e2d6c1', accent: '#c07a3c',
+  berry: '#a3161f', knitCream: '#efe6d4', knitSage: '#8d9a78', knitClay: '#b9795a', gold: '#d8a94c', jute: '#c9ab7c', velvet: '#dccdb6',
+  teal: '#2b5a5c', rust: '#a9502f', sage: '#66785a', mustard: '#c9963f', printRust: '#bf7050', printSage: '#93a180', printTeal: '#4d7c7c',
+  paperSand: '#ddcba9', paperSage: '#a5b094', paperClay: '#cda283', paperTeal: '#35523f',
+  linen: '#f7f3ec', bedspread: '#6f8798', throw: '#b98a62', towel: '#7f9ea0', pot: '#d9cbb8', soil: '#4a382b', leaf: '#2c5f35', leafLight: '#5f9a48',
   book: '#50677a', fruit: '#93ab4c',
 }
 
 export type Bucket =
   | 'wall' | 'plain' | 'gloss' | 'metal' | 'glass' | 'glow' | 'mirror' | 'fabric' | 'grain'
-  | 'marble' | 'plank' | 'wallTile' | 'splash' | 'door' | 'art' | 'rug'
+  | 'marble' | 'plank' | 'wallTile' | 'splash' | 'door' | 'art' | 'rug' | 'print' | 'paper' | 'tv' | 'knit' | 'tartan'
 
 const OF: Partial<Record<Material, Bucket>> = {
   wall: 'wall', ceiling: 'wall', cove: 'wall',
@@ -25,7 +28,10 @@ const OF: Partial<Record<Material, Bucket>> = {
   metal: 'metal', steel: 'metal', bronze: 'metal',
   granite: 'gloss', ceramic: 'gloss', cupboard: 'gloss', kitchenAccent: 'gloss', screen: 'gloss', plate: 'gloss', tray: 'gloss', pot: 'gloss', fan: 'gloss', frame: 'gloss',
   sofa: 'fabric', sofaLight: 'fabric', cushion: 'fabric', accent: 'fabric', linen: 'fabric', bedspread: 'fabric', throw: 'fabric', towel: 'fabric', curtain: 'fabric',
-  glass: 'glass', glow: 'glow', mirror: 'mirror', marble: 'marble', plank: 'plank', wallTile: 'wallTile', splash: 'splash', door: 'door', art: 'art', rug: 'rug',
+  glass: 'glass', glow: 'glow', mirror: 'mirror', marble: 'marble', plank: 'plank', wallTile: 'wallTile', splash: 'splash', door: 'door', art: 'art', rug: 'rug', tv: 'tv',
+  tartan: 'tartan', berry: 'fabric', knitCream: 'knit', knitSage: 'knit', knitClay: 'knit', gold: 'metal', jute: 'knit', velvet: 'fabric',
+  teal: 'fabric', rust: 'fabric', sage: 'fabric', mustard: 'fabric', printRust: 'print', printSage: 'print', printTeal: 'print',
+  paperSand: 'paper', paperSage: 'paper', paperClay: 'paper', paperTeal: 'paper',
 }
 /** With weak graphics nothing shines, so plain colours all go together. */
 const DULL = new Set<Bucket>(['wall', 'gloss', 'metal'])
@@ -80,7 +86,7 @@ function patternAt(p: THREE.Vector3, n: THREE.Vector3, size: Size, grain: boolea
 
 const FIT = [[0, 0], [1, 0], [1, 1], [0, 1]] as const
 /** Materials whose picture is stretched over the whole face instead of repeating. */
-const WHOLE = new Set<Material>(['door', 'art'])
+const WHOLE = new Set<Material>(['door', 'art', 'tv'])
 const isGrain = (m: Material) => m === 'wood' || m === 'darkWood' || m === 'oak'
 
 function addBox(b: Builder, p: Part, colour: THREE.Color) {
@@ -213,7 +219,14 @@ function shapeOf(p: Part, lite: boolean): Shape {
       return [...half(1), ...half(-1)]
     }
     case 'drape': {
-      const n = lite ? 12 : 26
+      const rumple = p.rumple ?? 0
+      const n = rumple > 0.01 ? (lite ? 24 : 52) : lite ? 12 : 26
+      // Folds run across the cloth, wander a little and come in uneven sizes.
+      const fold = (gx: number, gz: number) => {
+        const [long, short] = w > d ? [gx, gz] : [gz, gx]
+        const t = short * 27 + Math.sin(long * 4.1) * 1.1 + Math.sin(long * 9.7 + short * 6) * 0.35
+        return Math.pow(0.5 + 0.5 * Math.sin(t), 1.6) * (0.55 + 0.45 * Math.sin(short * 7.3 + long * 1.9))
+      }
       const r = Math.min(0.055, w / 4, d / 4, h / 2)
       const side = (t: number, size: number): [number, number] => {
         // Distance along the cloth from its middle: flat, round the edge, then down.
@@ -232,8 +245,37 @@ function shapeOf(p: Part, lite: boolean): Shape {
         const [gx, gz] = [p.x + x, p.z + z]
         const wave = (Math.max(0, drop - r) / h) * 0.011 * (1 + Math.sin((dx > dz ? gz : gx) * 26))
         const crease = drop < r ? 0.004 * (Math.sin(gx * 9 + gz * 5) + Math.sin(gz * 13 - gx * 4)) : 0
-        return [x + (dx > dz ? Math.sign(x) * wave : 0), h / 2 - drop + crease, z + (dz >= dx ? Math.sign(z) * wave : 0)]
-      }, (u, v) => 1 - 0.9 * Math.max(0, Math.max(Math.abs(u * 2 - 1), Math.abs(v * 2 - 1)) - 0.8))
+        return [x + (dx > dz ? Math.sign(x) * wave : 0), h / 2 - drop + crease + rumple * fold(gx, gz), z + (dz >= dx ? Math.sign(z) * wave : 0)]
+      }, (u, v) => {
+        const valley = rumple > 0.01 ? 0.6 + 0.48 * Math.min(1, Math.max(0, fold(p.x + side(u * 2 - 1, w)[0], p.z + side(1 - v * 2, d)[0]))) : 1
+        return valley * (1 - 0.9 * Math.max(0, Math.max(Math.abs(u * 2 - 1), Math.abs(v * 2 - 1)) - 0.8))
+      })
+    }
+    case 'tufted': {
+      // A padded board with buttons in a diamond pattern and a curved top.
+      const front = p.front ?? { x: 0, z: 1 }
+      const alongX = front.x === 0
+      const sign = alongX ? front.z : front.x
+      const [long, deep] = alongX ? [w, d] : [d, w]
+      const [px, py] = [long / Math.max(3, Math.round(long / 0.27)), h / 4]
+      const top = (s: number) => {
+        const t = Math.abs(s) / (long / 2)
+        return h * (t < 0.72 ? 0.9 + 0.1 * Math.cos((t / 0.72) * Math.PI * 0.5) : 0.9 - 0.12 * ((t - 0.72) / 0.28) ** 2)
+      }
+      const board = surface(lite ? 40 : 70, lite ? 16 : 28, (u, v) => {
+        const s = (u - 0.5) * long
+        const y = v * top(s)
+        const [a, b] = [s / px + y / py, s / px - y / py]
+        const puff = Math.pow(Math.abs(Math.sin((Math.PI * a) / 2) * Math.sin((Math.PI * b) / 2)), 0.42)
+        const edge = Math.min(1, Math.min(u, 1 - u, 1 - v) * 14)
+        const out = deep * (-0.5 + 0.42 * Math.sqrt(edge) + 0.5 * puff * Math.sqrt(edge))
+        return alongX ? [s * sign, y - h / 2, out * sign] : [out * sign, y - h / 2, -s * sign]
+      }, (u, v) => {
+        const s = (u - 0.5) * long
+        const y = v * top(s)
+        return 0.62 + 0.4 * Math.pow(Math.abs(Math.sin((Math.PI * (s / px + y / py)) / 2) * Math.sin((Math.PI * (s / px - y / py)) / 2)), 0.3)
+      })
+      return [...board, ...behind(board)]
     }
     case 'folds': {
       const alongX = w >= d
@@ -300,10 +342,11 @@ function addShape(b: Builder, p: Part, colour: THREE.Color, lite: boolean) {
   }
 }
 
-/** The rug's picture lies with its long side along the rug. */
+/** The rug's picture lies with its long side along the rug. Four rugs share one picture. */
 function rugSpot(p: Part, v: THREE.Vector3): [number, number] {
   const [x, z] = [(v.x - p.x) / p.w, (v.z - p.z) / p.d]
-  return p.w > p.d ? [z, x] : [x, z]
+  const [a, b] = p.w > p.d ? [z, x] : [x, z]
+  return [((p.tile ?? 0) + 0.005 + a * 0.99) / 4, b]
 }
 
 const SPREAD = 0.18
@@ -344,7 +387,7 @@ export function buildMeshes(parts: Part[], lite = false): Map<Bucket, THREE.Buff
   const colours = new Map<Material, THREE.Color>()
   const walls = parts.filter((p) => p.layer === 'wall')
   for (const p of parts) {
-    if (lite && p.fine) continue
+    if ((lite && p.fine) || p.model) continue
     const bucket = bucketOf(p.mat, lite)
     let b = builders.get(bucket)
     if (!b) builders.set(bucket, (b = new Builder()))

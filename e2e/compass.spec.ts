@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { waitForScene } from './helpers'
+import { waitForScene, smallWindow } from './helpers'
 
 const compass = (page: Page) => page.getByRole('img', { name: /^Compass: / })
 /** Degrees that the needle is turned: 0 when north is straight ahead. */
@@ -17,6 +17,7 @@ async function drag(page: Page) {
 
 for (const [name, path] of [['the building', '/'], ['a flat from above', '/flat/7C/inside'], ['a walk', '/flat/7C/walk']] as const) {
   test(`the needle turns with ${name}`, async ({ page }) => {
+    await smallWindow(page)
     await page.goto(path)
     await waitForScene(page)
     await expect(compass(page)).toBeVisible()

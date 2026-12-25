@@ -9,6 +9,7 @@ import { useFilters } from '../state/filters'
 import { useUnit, useUnits } from '../state/staff'
 import { useUi } from '../state/store'
 import type { SceneMode } from '../three/Scene'
+import { Greeting } from '../festive/Greeting'
 import { Compass } from '../ui/Compass'
 import { FilterPanel } from '../ui/FilterPanel'
 import { FlatDetails } from '../ui/FlatDetails'
@@ -98,8 +99,9 @@ export function ExplorePage() {
 
       {/* A new key closes the open filters when a flat opens, so they never cover its details. */}
       <FilterPanel key={unit ? 'flat' : 'building'} matches={matches}>
+        {mode.kind === 'building' && <Greeting />}
         {mode.kind === 'building' && (
-          <p className="hint" role="note">
+          <p className={matches ? 'hint' : 'hint hint--how'} role="note">
             {matches?.size === 0
               ? 'No flats match your filters. Try a wider choice.'
               : matches

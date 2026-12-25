@@ -273,3 +273,33 @@
   background: #28345c;
   color: #ffe2ad;
 }
+
+/* Festive look: goes with src/festive. */
+.greeting {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #8e1620;
+  color: #fff;
+  font-weight: 600;
+  pointer-events: auto;
+}
+.greeting button {
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: #ffe0a3;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Phones: one short line, so that the lights on the roof stay in sight. */
+@media (max-width: 700px) {
+  .greeting__more,
+  .greeting + .hint--how {
+    display: none;
+  }
+}

@@ -65,6 +65,8 @@ export const ProjectSchema = z.object({
   offer: z
     .object({ show: z.boolean(), type: z.string().min(1), text: z.string().min(1), terms: z.string().min(1) })
     .nullable(),
+  /** Christmas and New Year look of the 3D views: on or off, and the last day it is shown. */
+  festive: z.object({ show: z.boolean(), until: z.iso.date() }),
   rera: z.object({
     number: z.string().nullable(),
     /** Last day the registration is valid (yyyy-mm-dd), as on the certificate or its latest extension. */
@@ -157,6 +159,8 @@ export const FurnitureSchema = z.object({
     'coffee-table',
     'tv-unit',
     'dining',
+    'lamp',
+    'side-table',
     'rug',
     'counter',
     'fridge',
@@ -169,6 +173,8 @@ export const FurnitureSchema = z.object({
   room: z.string().min(1),
   ...rectShape,
   faces: FacesSchema,
+  /** Which colours or pattern, where a piece has more than one. */
+  style: z.number().int().min(0).max(3).optional(),
 })
 
 export const UnitTypeSchema = z.object({

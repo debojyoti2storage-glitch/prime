@@ -1,19 +1,21 @@
 /**
  * Light inside a flat, added to ordinary materials instead of real lights:
- * daylight from the map in lib/daylightMap.ts, a lamp per room in the evening, and windows mirrored in polished floors.
+ * daylight from the map in lib/daylightMap.ts, a lamp per room in the evening, small warm lamps on tables, and windows mirrored in polished floors.
  * Where a surface is on the plan decides its light, so nothing leaks through walls.
  */
 import * as THREE from 'three'
 import type { UnitType } from '../data/schema'
 import { bakeDaylight } from '../lib/daylightMap'
 import { roomRect } from '../lib/geometry'
-import { roomLamps } from '../lib/interior'
+import { accentLamps, lampsByRoom, roomLamps, type Lamp } from '../lib/interior'
 import type { Dial } from './lamps'
 
 export interface RoomDials {
   /** Share of the ordinary light that reaches the room. */
   outside: Dial
   lamps: Dial
+  /** Small lamps that belong to the furniture: lit by day too, gone when the flat is empty. */
+  accents: Dial
   /** How strongly the daylight map shapes the light: less when the flat is seen with its ceiling off. */
   shaping: Dial
 }
@@ -69,16 +71,20 @@ export interface RoomLight {
 }
 
 /** `polished` in `apply` is how clearly a surface mirrors the windows and lamps, 0 to 1. */
-export function roomLight(type: UnitType, dials: RoomDials): RoomLight {
+export function roomLight(type: UnitType, dials: RoomDials, more: Lamp[] = []): RoomLight {
   const map = daylightTexture(type)
   const { minX, minZ, cell, cols, rows } = bakeDaylight(type)
   const lamps = roomLamps(type)
+  const { lamps: accents, ranges } = lampsByRoom(lamps, [...accentLamps(type), ...more])
   // Reaching a little into the walls, so that corners and joints are not left dark.
   const e = 0.06
   const panes = panesOf(type)
   const shared = {
     uRooms: { value: lamps.map((l) => new THREE.Vector4(l.rect.minX - e, l.rect.minZ - e, l.rect.maxX + e, l.rect.maxZ + e)) },
     uSpots: { value: lamps.map((l) => new THREE.Vector4(l.x, l.y, l.z, l.power)) },
+    uAccentRange: { value: ranges.map(([from, to]) => new THREE.Vector2(from, to)) },
+    uAccentSpots: { value: accents.map((l) => new THREE.Vector4(l.x, l.y, l.z, l.power)) },
+    uAccents: dials.accents,
     uOutside: dials.outside,
     uLamps: dials.lamps,
     uShaping: dials.shaping,
@@ -89,6 +95,7 @@ export function roomLight(type: UnitType, dials: RoomDials): RoomLight {
     uPaneRoom: { value: panes.map((p) => p.room) },
   }
   const n = lamps.length
+  const a = accents.length
   const w = panes.length
   return {
     dispose: () => map.dispose(),
@@ -107,6 +114,9 @@ export function roomLight(type: UnitType, dials: RoomDials): RoomLight {
             varying vec3 vFace;
             uniform vec4 uRooms[${n}];
             uniform vec4 uSpots[${n}];
+            uniform vec2 uAccentRange[${n}];
+            uniform vec4 uAccentSpots[${a}];
+            uniform float uAccents;
             uniform float uOutside;
             uniform float uLamps;
             uniform float uShaping;
@@ -119,23 +129,45 @@ export function roomLight(type: UnitType, dials: RoomDials): RoomLight {
               vec2 from = m.rg * 2.0 - 1.0;
               float facing = 0.66 + 0.55 * dot(n.xz, from) + 0.16 * max(n.y, 0.0) - 0.08 * max(-n.y, 0.0);
               float upright = 1.0 - abs(n.y);
-              float open = 1.0 - 0.5 * smoothstep(0.1, 0.75, m.a);
-              open *= 1.0 - 0.3 * exp(-max(vSpot.y, 0.0) * 7.0) * upright;
+              float open = 1.0 - 0.6 * smoothstep(0.1, 0.75, m.a);
+              open *= 1.0 - 0.42 * exp(-max(vSpot.y, 0.0) * 6.0) * upright;
               open *= 1.0 - 0.2 * exp(-max(2.8 - vSpot.y, 0.0) * 6.0) * upright;
               float light = m.b * facing;
               vec3 tone = mix(vec3(1.0, 0.93, 0.84), vec3(1.0, 0.995, 0.98), smoothstep(0.1, 0.7, light));
-              return vec4(tone * (0.36 + 1.25 * light), open);
+              return vec4(tone * (0.27 + 1.42 * light), open);
             }
-            vec3 lampLight() {
+            // Which room a spot is in, or -1. Found once, so that only that room's lamps are asked.
+            int roomHere() {
+              vec3 p = vSpot + normalize(vFace) * 0.05;
+              for (int i = 0; i < ${n}; i++) {
+                vec4 r = uRooms[i];
+                if (p.x >= r.x && p.z >= r.y && p.x <= r.z && p.z <= r.w) return i;
+              }
+              return -1;
+            }
+            // Pools of warm light on whatever stands near a small lamp.
+            vec3 accentLight(int room) {
+              if (room < 0 || uAccents <= 0.0) return vec3(0.0);
+              vec3 n = normalize(vFace);
+              vec3 p = vSpot + n * 0.03;
+              float sum = 0.0;
+              int end = int(uAccentRange[room].y);
+              for (int i = int(uAccentRange[room].x); i < end; i++) {
+                vec3 to = uAccentSpots[i].xyz - p;
+                float d2 = dot(to, to);
+                sum += uAccentSpots[i].w * (0.22 + 0.78 * max(dot(n, to) / sqrt(d2), 0.0)) * 0.11 / (0.07 + d2);
+              }
+              return vec3(1.0, 0.64, 0.31) * sum * uAccents;
+            }
+            vec3 lampLight(int room) {
+              if (uLamps <= 0.0) return vec3(0.0);
               vec3 n = normalize(vFace);
               vec3 p = vSpot + n * 0.05;
               float sum = 0.24;
-              for (int i = 0; i < ${n}; i++) {
-                vec4 r = uRooms[i];
-                if (p.x < r.x || p.z < r.y || p.x > r.z || p.z > r.w) continue;
-                vec3 to = uSpots[i].xyz - p;
+              if (room >= 0) {
+                vec3 to = uSpots[room].xyz - p;
                 float d2 = dot(to, to);
-                sum = uSpots[i].w * (0.17 + 1.9 * max(dot(n, to) / sqrt(d2), 0.0) / (1.0 + 0.5 * d2));
+                sum = uSpots[room].w * (0.17 + 1.9 * max(dot(n, to) / sqrt(d2), 0.0) / (1.0 + 0.5 * d2));
               }
               return vec3(1.0, 0.8, 0.56) * sum;
             }
@@ -197,10 +229,10 @@ export function roomLight(type: UnitType, dials: RoomDials): RoomLight {
           )
           .replace(
             '#include <opaque_fragment>',
-            `outgoingLight = outgoingLight * uOutside + diffuseColor.rgb * lampLight() * day.a * uLamps;\n${mirror ? 'outgoingLight += mirrored() * day.a;\n' : ''}#include <opaque_fragment>`,
+            `int room = roomHere();\noutgoingLight = outgoingLight * uOutside + diffuseColor.rgb * (lampLight(room) * uLamps + accentLight(room)) * day.a;\n${mirror ? 'outgoingLight += mirrored() * day.a;\n' : ''}#include <opaque_fragment>`,
           )
       }
-      material.customProgramCacheKey = () => `room-light-${n}-${w}-${mirror}`
+      material.customProgramCacheKey = () => `room-light-${n}-${w}-${a}-${mirror}`
     },
   }
 }

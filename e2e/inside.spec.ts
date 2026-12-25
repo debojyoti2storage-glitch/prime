@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { waitForScene } from './helpers'
+import { waitForScene, smallWindow } from './helpers'
 
 interface Hooks {
   view: string
@@ -83,6 +83,7 @@ test('walk through a flat: eye level, room buttons, balcony', async ({ page }) =
 })
 
 test('walls stop you, however long you walk', async ({ page }) => {
+  await smallWindow(page)
   await page.goto('/flat/7A/walk')
   await waitForScene(page)
   // Backwards from the front door is the corner of the living room, whose walls are at x 11.725 and z 6.6.
@@ -116,7 +117,7 @@ test('tap the small plan to walk to that room', async ({ page }) => {
 
 test('switching views gives memory back', async ({ page }) => {
   // The counts do not depend on the window size, and a small one draws faster.
-  await page.setViewportSize({ width: 640, height: 480 })
+  await page.setViewportSize({ width: 400, height: 400 })
   await page.goto('/flat/7B/walk')
   await waitForScene(page)
   const memory = () =>

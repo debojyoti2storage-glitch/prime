@@ -15,6 +15,7 @@ import { fitScale, lineStart, placeTags, tagSides, type Point } from '../lib/roo
 import { roomAt } from '../lib/walk'
 import { useUi } from '../state/store'
 import { useWalk } from '../state/walk'
+import { arriving } from './assets'
 import { Building } from './Building'
 import { CUT, Interior, SoftLight } from './Interior'
 import { Sky } from './Sky'
@@ -29,6 +30,8 @@ import { ROOF_LEVEL, elevation, rectToWorld, toWorldX, toWorldZ, unitBoxes } fro
 export type InsideView = 'inside' | 'walk'
 type LabelRefs = React.RefObject<Map<string, HTMLElement>>
 
+/** Behind the flat seen from above: deep enough for white walls to stand out. */
+const ROOM_BACK = '#cbc1b2'
 const NONE = new Set<string>()
 const FOV = 34
 
@@ -170,14 +173,14 @@ function Sun({ unit, walking, light: ref }: { unit: Unit; walking: boolean; ligh
     }
   }, [ref, x, y, z, scene, gl, invalidate, walking])
   const real = sunDirection('day', project.orientation.roadBearing)
-  const from: [number, number, number] = walking ? [real[0] * 118, real[1] * 118, real[2] * 118] : [-7, 16, -6]
+  const from: [number, number, number] = walking ? [real[0] * 118, real[1] * 118, real[2] * 118] : [-8, 13, -7]
   const [left, right, bottom, top] = walking ? SITE_SHADOW : ROOM_SHADOW
   return (
     <directionalLight
       ref={ref}
       position={[x + from[0], y + from[1], z + from[2]]}
       color={walking ? '#ffe6c4' : look.sun}
-      intensity={walking ? 2.9 : 2.1}
+      intensity={walking ? 2.9 : 2.5}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={left}
@@ -305,7 +308,7 @@ function TestHooks({ unit, view }: { unit: Unit; view: InsideView }) {
       renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, frame: gl.info.render.frame, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
       settled: () => {
         const s = useWalk.getState()
-        return isStill() && s.path.length === 0 && s.arriveYaw === null
+        return arriving.count === 0 && isStill() && s.path.length === 0 && s.arriveYaw === null
       },
       pose: () => {
         const s = useWalk.getState()
@@ -356,15 +359,15 @@ export default function InsideScene({ unit: { id }, view }: { unit: Unit; view: 
             : `Flat ${unit.id} seen from above with the ceiling taken off. The floor plan and room sizes are also on the 2D plan.`
         }
       >
-        {walking ? <Sky time={time} /> : <color attach="background" args={[evening ? '#2b2f3f' : '#ece8df']} />}
+        {walking ? <Sky time={time} /> : <color attach="background" args={[evening ? '#191c28' : ROOM_BACK]} />}
         {walking && <fog attach="fog" args={[look.horizon, 190, 640]} />}
         {/* The ground melts into the background, so that its edge never shows. */}
-        {!walking && <fog attach="fog" args={[evening ? '#2b2f3f' : '#ece8df', 60, 160]} />}
-        {!lite && <SoftLight intensity={(walking ? 0.5 : 0.45) * (evening ? 0.35 : 1)} />}
+        {!walking && <fog attach="fog" args={[evening ? '#191c28' : ROOM_BACK, 60, 160]} />}
+        {!lite && <SoftLight intensity={(walking ? 0.5 : 0.36) * (evening ? 0.35 : 1)} />}
         {evening ? (
           <hemisphereLight ref={skyRef} args={[look.skyLight, look.groundLight, look.ambient]} />
         ) : (
-          <hemisphereLight ref={skyRef} args={['#ffffff', '#efe8dc', (walking ? 1.4 : 0.9) * (lite ? 2.1 : 1.1)]} />
+          <hemisphereLight ref={skyRef} args={['#ffffff', '#efe8dc', (walking ? 1.3 : 0.68) * (lite ? 2.3 : 1)]} />
         )}
         {evening ? <EveningFrame /> : <Sun unit={unit} walking={walking} light={sunRef} />}
         <Interior unit={unit} open={!walking} lite={lite} groupRef={interior} />
@@ -395,7 +398,7 @@ export default function InsideScene({ unit: { id }, view }: { unit: Unit; view: 
           <>
             <mesh rotation-x={-Math.PI / 2} position={[box.cx, elevation(unit.floor) - 0.26, box.cz]} receiveShadow>
               <circleGeometry args={[170, 64]} />
-              <meshStandardMaterial color={evening ? '#8d93ad' : '#ece7dd'} roughness={1} />
+              <meshStandardMaterial color={evening ? '#343a52' : '#c4b8a5'} roughness={1} />
             </mesh>
             <DollhouseCamera unit={unit} />
             <RoomLabelTracker unit={unit} labels={labels} />
@@ -409,9 +412,9 @@ export default function InsideScene({ unit: { id }, view }: { unit: Unit; view: 
             centre={[box.cx, elevation(unit.floor), box.cz]}
             reach={11}
             // On a walk the daylight map already shades the rooms; from above the sky does it.
-            bounce={walking ? 1 : 0.32}
+            bounce={walking ? 1 : 0.26}
             exposure={walking ? 0.7 : 0.62}
-            glow={evening ? 0.35 : 0.15}
+            glow={evening ? 0.4 : walking ? 0.15 : 0.08}
             warm={evening ? 0.4 : 1}
           />
         )}
