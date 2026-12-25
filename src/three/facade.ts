@@ -42,6 +42,9 @@ const balconyLamp = (home: string) => (isLit(home, 900) && isLit(home, 901) ? 1 
 
 const REVEAL = 0.2
 
+/** Ducts with an open front. A closed one is a plain pier, part of the wall. */
+const openDucts = (type: UnitType) => type.ducts.filter((d) => !d.closed)
+
 /** Openings in the outer walls, with the height of the wall left below and where the opening ends. */
 function openings(type: UnitType): { rect: Rect; sill: number; head: number }[] {
   const balcony = type.rooms.find((r) => r.kind === 'verandah')!
@@ -62,7 +65,7 @@ function openings(type: UnitType): { rect: Rect; sill: number; head: number }[] 
 const typeWalls = (type: UnitType, open: boolean) => {
   const holes = open ? openings(type) : []
   const balconies = [...type.rooms.filter((r) => r.kind === 'verandah'), ...type.balconies].map(roomRect)
-  const full = fillRects(shell(type), [...balconies, ...type.ducts.map((d) => roomRect(d.outer)), ...holes.map((h) => h.rect)])
+  const full = fillRects(shell(type), [...balconies, ...openDucts(type).map((d) => roomRect(d.outer)), ...holes.map((h) => h.rect)])
   return [
     ...full.map((rect) => ({ rect, bottom: 0, height: WALL_H, finish: FINISH.wall as Finish })),
     ...holes.filter((h) => h.sill > 0).map((h) => ({ rect: h.rect, bottom: 0, height: h.sill, finish: FINISH.underWindow as Finish })),
@@ -114,7 +117,7 @@ function piersAndPortal(type: UnitType, y0: number, y1: number): LocalPart[] {
     { ...span, bottom: -SLAB, height: SLAB + 0.16, only: starts },
     { ...span, bottom: WALL_H - 0.34, height: 0.34, only: ends },
   )
-  for (const d of type.ducts) {
+  for (const d of openDucts(type)) {
     const front = d.outer.z < 0 || d.outer.x < 0
     const colour = front ? FINISH.violet : FINISH.field
     if (d.outer.w < 0.8) {
@@ -140,7 +143,7 @@ const flatTrim: PlasterBox[] = repeatOnFlats<Extra>((type) => {
   const balcony = type.rooms.find((r) => r.kind === 'verandah')!
   return [
     ...piersAndPortal(type, -SLAB, WALL_H),
-    ...type.recesses.map((r) => ({ ...bay(type, r.id), bottom: -SLAB, height: SLAB, finish: FINISH.wall })),
+    ...[...bays(type), ...closedPiers(type)].map((r) => ({ ...r, bottom: -SLAB, height: SLAB, finish: FINISH.wall })),
     ...type.windows.map((w) => ({ ...sill(w), bottom: WINDOW_HEAD - w.height - 0.05, height: 0.05, finish: FINISH.white })),
     { x: balcony.x, z: balcony.z, w: balcony.w, d: balcony.d, bottom: 0, height: 0.015, finish: FINISH.tile },
     { x: balcony.x, z: balcony.z, w: balcony.w, d: balcony.d, bottom: WALL_H - 0.03, height: 0.025, finish: FINISH.soffit },
@@ -150,11 +153,16 @@ const flatTrim: PlasterBox[] = repeatOnFlats<Extra>((type) => {
   // The ceiling of a balcony lifts with the floor above, so that a floor seen from above stays open.
   .map((p) => ({ ...p, lamp: balconyLamp(p.unitId), ...(p.finish === FINISH.soffit && { floor: p.floor + 1, bottom: p.bottom - FLOOR_H }) }))
 
-/** A cupboard bay with its thin walls, as `shell` draws it. */
-function bay(type: UnitType, id: string): PlanPart {
-  const i = type.massing.length + type.recesses.findIndex((r) => r.id === id)
-  const r = shell(type)[i]!
-  return { x: r.minX, z: r.minZ, w: r.maxX - r.minX, d: r.maxZ - r.minZ }
+/** The cupboard bays with their thin walls, as `shell` draws them. */
+function bays(type: UnitType): PlanPart[] {
+  return shell(type)
+    .slice(type.massing.length, type.massing.length + type.recesses.length)
+    .map((r) => ({ x: r.minX, z: r.minZ, w: r.maxX - r.minX, d: r.maxZ - r.minZ }))
+}
+
+/** The closed ducts, with the outer wall behind them. */
+function closedPiers(type: UnitType): PlanPart[] {
+  return type.ducts.filter((d) => d.closed).map((d) => ({ ...d.outer, d: d.outer.d + REVEAL }))
 }
 
 function sill(w: UnitType['windows'][number]): PlanPart {
@@ -187,9 +195,8 @@ const crown: PlasterBox[] = repeatOnFlats<Extra>((type) => [
     const from = alongX ? b.x - UPRIGHT - 0.02 : b.z
     return { ...onFace(b.faces, from, (alongX ? outline.maxX : outline.maxZ) - from, 0, PORTAL_OUT), bottom: -SLAB, height: SLAB + 0.3, finish: FINISH.white }
   }),
-  ...type.recesses.map((r) => ({
-    ...bay(type, r.id), bottom: -SLAB, height: SLAB + (type.balconies[0]!.faces === '-z' && r.faces === '-z' ? 1.3 : 0), finish: FINISH.wall,
-  })),
+  ...bays(type).map((r) => ({ ...r, bottom: -SLAB, height: SLAB, finish: FINISH.wall })),
+  ...closedPiers(type).map((r) => ({ ...r, bottom: -SLAB, height: SLAB + 1.3, finish: FINISH.wall })),
 ])
   .filter((p) => p.floor === TOP_FLOOR)
   .map((p) => ({ ...p, unitId: '', floor: ROOF_LEVEL }))
@@ -232,7 +239,7 @@ export const trimBoxes = (detail: boolean): PlasterBox[] => [
 
 /** Rain and waste pipes in the open ducts, one length per floor. */
 export const pipeBoxes: FacadeBox[] = repeatOnFlats((type) =>
-  type.ducts
+  openDucts(type)
     .filter((d) => d.outer.w >= 0.8)
     .flatMap((d) =>
       [0.3, 0.62].map((a, i) => {
@@ -306,8 +313,8 @@ export const ZONES = (() => {
   const halfW = PLATE_W / 2
   const halfL = PLATE_L / 2
   const smallAt = floorPlate.slots.find((s) => s.id === 'B')!.origin
-  const pier = bay(big, big.recesses.find((r) => r.faces === '-z')!.id)
-  const duct = big.ducts.find((d) => d.outer.z < 0)!.outer
+  const pier = closedPiers(big)[0]!
+  const duct = openDucts(big).find((d) => d.outer.z < 0)!.outer
   const room = (t: UnitType) => t.rooms.find((r) => r.kind === 'verandah')!
   const smallX = halfW - smallAt[0]
   const smallZ = halfL - smallAt[1]

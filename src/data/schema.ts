@@ -189,8 +189,8 @@ export const UnitTypeSchema = z.object({
   recesses: z.array(
     z.object({ id: z.string().min(1), kind: z.literal('cupboard'), room: z.string(), ...rectShape, faces: FacesSchema }),
   ),
-  /** Pipe ducts outside the external wall. */
-  ducts: z.array(z.object({ id: z.string().min(1), outer: z.object(rectShape), inner: z.object(rectShape) })),
+  /** Pipe ducts outside the external wall. `closed`: a smooth pier from outside, on the site photos, without an open front. */
+  ducts: z.array(z.object({ id: z.string().min(1), outer: z.object(rectShape), inner: z.object(rectShape), closed: z.boolean().optional() })),
   columns: z.array(z.object(rectShape)),
   furniture: z.array(FurnitureSchema),
 })

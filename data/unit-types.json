@@ -53,14 +53,19 @@
       ],
       "recesses": [
         { "id": "cb-bed1", "kind": "cupboard", "room": "bed1", "x": -0.375, "z": 1.425, "w": 0.575, "d": 1.925, "faces": "-x" },
-        { "id": "cb-bed2", "kind": "cupboard", "room": "bed2", "x": -0.375, "z": 3.475, "w": 0.575, "d": 1.825, "faces": "-x" },
-        { "id": "cb-kitchen", "kind": "cupboard", "room": "kitchen", "x": 5.1, "z": -0.375, "w": 0.9, "d": 0.575, "faces": "-z" }
+        { "id": "cb-bed2", "kind": "cupboard", "room": "bed2", "x": -0.375, "z": 3.475, "w": 0.575, "d": 1.825, "faces": "-x" }
       ],
       "ducts": [
         {
           "id": "duct-toilet1",
           "outer": { "x": 4.075, "z": -0.5, "w": 1.025, "d": 0.5 },
           "inner": { "x": 4.2, "z": -0.375, "w": 0.775, "d": 0.375 }
+        },
+        {
+          "id": "duct-kitchen",
+          "outer": { "x": 4.975, "z": -0.5, "w": 1.15, "d": 0.5 },
+          "inner": { "x": 5.1, "z": -0.375, "w": 0.9, "d": 0.375 },
+          "closed": true
         },
         {
           "id": "duct-toilet2",
@@ -97,6 +102,7 @@
         {"id": "bed3-desk", "kind": "desk", "room": "bed3", "x": 5.1, "z": 5.975, "w": 1.1, "d": 0.55, "faces": "-z"},
         {"id": "bed3-chair", "kind": "chair", "room": "bed3", "x": 5.4, "z": 5.42, "w": 0.5, "d": 0.5, "faces": "+z"},
         {"id": "bed3-wardrobe", "kind": "wardrobe", "room": "bed3", "x": 6.5, "z": 3.475, "w": 1.45, "d": 0.55, "faces": "+z"},
+        {"id": "kitchen-cupboard", "kind": "wardrobe", "room": "kitchen", "x": 5.05, "z": 0.2, "w": 1.0, "d": 0.6, "faces": "+z"},
         {"id": "kitchen-counter-n", "kind": "counter", "room": "kitchen", "x": 6.05, "z": 0.2, "w": 1.775, "d": 0.6, "faces": "+z"},
         {"id": "kitchen-counter-e", "kind": "counter", "room": "kitchen", "x": 7.225, "z": 0.8, "w": 0.6, "d": 0.8, "faces": "-x"},
         {"id": "kitchen-fridge", "kind": "fridge", "room": "kitchen", "x": 7.175, "z": 1.65, "w": 0.65, "d": 0.65, "faces": "-x"},

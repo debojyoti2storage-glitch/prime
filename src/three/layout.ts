@@ -118,8 +118,8 @@ const slotParts = new Map(
       return { ...b, w: b.w + PROUD, d: b.d + PROUD }
     }
     const balconyRooms = type.rooms.filter((r) => r.kind === 'verandah')
-    // The balcony is left open: everything else, with cupboard bays and ducts, is solid.
-    const solid = fillRects(shell(type), [...balconyRooms, ...type.balconies, ...type.ducts.map((d) => d.inner)].map(roomRect))
+    // The balcony is left open: everything else, with cupboard bays and ducts, is solid. So is a duct that is closed all round.
+    const solid = fillRects(shell(type), [...balconyRooms, ...type.balconies, ...type.ducts.filter((d) => !d.closed).map((d) => d.inner)].map(roomRect))
     const balconyDoors = type.doors.filter((d) => d.connects.includes(balconyRooms[0]?.id ?? ''))
     const zero = transformPoint(slot, { x: 0, z: 0 })
     const out = (faces: Faces) => {
