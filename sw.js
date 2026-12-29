@@ -3,7 +3,8 @@
  * Only files whose name changes with their content (/assets/) are kept: prices and pages always come fresh.
  */
 const STORE = 'files-1'
-const MOST = 90
+// More than one publish holds, so that looking at many pictures never pushes out the program itself.
+const MOST = 300
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
