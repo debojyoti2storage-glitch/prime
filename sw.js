@@ -14,6 +14,21 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(serve(e.request))
 })
 
+// What came before this worker was ready, on a first visit: the page sends the addresses afterwards.
+self.addEventListener('message', (e) => {
+  if (Array.isArray(e.data)) e.waitUntil(fill(e.data))
+})
+
+async function fill(addresses) {
+  const store = await caches.open(STORE).catch(() => null)
+  for (const address of store ? addresses : []) {
+    const url = new URL(address, location.origin)
+    if (url.origin !== location.origin || !url.pathname.includes('/assets/') || (await store.match(url.href))) continue
+    const file = await fetch(url.href).catch(() => null)
+    if (file?.ok) await keep(store, url.href, file).catch(() => {})
+  }
+}
+
 async function serve(request) {
   // Without storage (full, or switched off) the file simply comes from the site.
   const store = await caches.open(STORE).catch(() => null)
