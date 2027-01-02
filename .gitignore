@@ -1,0 +1,17 @@
+node_modules
+dist
+test-results
+playwright-report
+screenshots/*.png
+.env*
+dist-site
+dist-lead*
+
+/inputs/
+/screenshots/
+/CLAUDE.md
+/PLACEHOLDERS.md
+/PROGRESS.md
+/.claude/
+
+/private/

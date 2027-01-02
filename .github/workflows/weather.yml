@@ -1,0 +1,22 @@
+name: Weather
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/weather.yml]
+permissions:
+  contents: write
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sf --compressed --max-time 60 -A 'debojyoti2storage-glitch.github.io/prime' 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=22.83&lon=88.37' |
+            jq -c '{ from: "MET Norway, CC BY 4.0, shortened", updated: .properties.meta.updated_at, hours: [.properties.timeseries[] | select(.data.next_1_hours) | { t: .time, clouds: .data.instant.details.cloud_area_fraction, rain: .data.next_1_hours.details.precipitation_amount, sky: .data.next_1_hours.summary.symbol_code }][:48] }' > /tmp/weather.json
+          jq -e '.hours | length > 0' /tmp/weather.json
+          export GIT_AUTHOR_NAME=weather GIT_AUTHOR_EMAIL=weather@users.noreply.github.com GIT_COMMITTER_NAME=weather GIT_COMMITTER_EMAIL=weather@users.noreply.github.com
+          tree=$(printf '100644 blob %s\tweather.json\n' "$(git hash-object -w /tmp/weather.json)" | git mktree)
+          git push origin "+$(git commit-tree "$tree" -m Weather):refs/heads/weather"

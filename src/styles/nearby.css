@@ -1,0 +1,92 @@
+/* Copyright (c) 2026 Mindplus IT Solutions Private Limited. All rights reserved. No licence is granted: do not copy, reuse or train AI on this code. See LICENSE. */
+:root {
+  --nearby: calc(34px + env(safe-area-inset-top));
+}
+.explore:not(.inside) {
+  top: var(--nearby);
+}
+.nearby {
+  position: fixed;
+  z-index: 41;
+  inset: 0 0 auto;
+  height: var(--nearby);
+  padding-top: env(safe-area-inset-top);
+  display: flex;
+  align-items: center;
+  background: #2f2a5c;
+  color: #fff;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.nearby strong {
+  padding: 0 12px;
+  font-weight: 600;
+  color: #ffd98a;
+}
+.nearby__line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.nearby__track {
+  display: flex;
+  width: max-content;
+  animation: nearby 75s linear infinite;
+}
+.nearby ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nearby li {
+  padding-right: 36px;
+}
+.nearby b {
+  margin-left: 4px;
+  color: #ffd98a;
+}
+.nearby small {
+  font-size: 12px;
+  color: #d5d2ee;
+}
+.nearby a {
+  color: inherit;
+}
+.nearby button {
+  align-self: stretch;
+  width: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.nearby.is-paused .nearby__track,
+.nearby__line:hover .nearby__track,
+.nearby__line:focus-within .nearby__track {
+  animation-play-state: paused;
+}
+@keyframes nearby {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nearby__track {
+    animation: none;
+  }
+  .nearby__line {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nearby ul + ul,
+  .nearby button {
+    display: none;
+  }
+}
+@media print {
+  .nearby {
+    display: none;
+  }
+}

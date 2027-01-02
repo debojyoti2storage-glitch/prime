@@ -1,0 +1,5 @@
+*.ts filter=notice
+*.tsx filter=notice
+*.js filter=notice
+*.gs filter=notice
+*.css filter=noticecss

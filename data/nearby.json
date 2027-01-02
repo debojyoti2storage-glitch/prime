@@ -1,0 +1,16 @@
+[
+  { "icon": "🚆", "place": "Shyamnagar station", "km": 1.2 },
+  { "icon": "🛕", "place": "Mulajore Kali Bari", "km": 1.2 },
+  { "icon": "🛍️", "place": "Shyamnagar Bazar", "km": 1.2 },
+  { "icon": "⛴️", "place": "Shyamnagar ferry ghat, Hooghly river", "km": 1.4 },
+  { "icon": "🏥", "place": "Bhatpara State General Hospital", "km": 1.9 },
+  { "icon": "🚆", "place": "Jagaddal station", "km": 2.3 },
+  { "icon": "⛴️", "place": "Jagaddal ferry ghat, boats to Chandannagar", "km": 3.5 },
+  { "icon": "🛣️", "place": "Kalyani Expressway", "km": 4.2 },
+  { "icon": "🚆", "place": "Naihati Junction", "km": 8.4 },
+  { "icon": "🏥", "place": "Disha Eye Hospital, Barrackpore", "km": 8.7 },
+  { "icon": "🚆", "place": "Barrackpore station", "km": 9.2 },
+  { "icon": "⛴️", "place": "Naihati ferry ghat, Hooghly river", "km": 9.4 },
+  { "icon": "🌉", "place": "Ishwar Gupta Setu, Hooghly bridge", "km": 20.2 },
+  { "icon": "✈️", "place": "Kolkata Airport", "km": 34 }
+]

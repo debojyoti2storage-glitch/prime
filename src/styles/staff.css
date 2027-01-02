@@ -1,0 +1,140 @@
+/* Copyright (c) 2026 Mindplus IT Solutions Private Limited. All rights reserved. No licence is granted: do not copy, reuse or train AI on this code. See LICENSE. */
+.price-hidden {
+  position: relative;
+}
+.price-hidden__blur {
+  filter: blur(6px);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.flats--staff .status-badge {
+  margin-right: 10px;
+}
+@media (max-width: 767px) {
+  .flats.flats--staff .flats__save,
+  .flats--staff .status-badge:not(.status-on-hold) {
+    display: none;
+  }
+}
+.staff-btn {
+  gap: 6px;
+}
+.staff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+.staff-bar p {
+  margin: 0;
+}
+.staff-bar--open,
+.booking-panel {
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: #f1effc;
+}
+.booking-panel {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0 0 14px;
+}
+.booking-panel p {
+  margin: 0;
+}
+.booking {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+.booking__choice {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.booking__btn {
+  min-width: 60px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.booking__btn:focus-visible {
+  outline-offset: -3px;
+}
+.booking__btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.booking__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.booking__said {
+  font-size: 13px;
+  white-space: normal;
+}
+.booking__said:empty {
+  display: none;
+}
+.staff-dialog {
+  width: min(380px, calc(100vw - 32px));
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+.staff-dialog::backdrop {
+  background: rgba(31, 35, 40, 0.45);
+}
+.staff-dialog h2 {
+  margin: 0;
+}
+.staff-dialog__said {
+  min-height: 1.45em;
+  margin: 8px 0;
+  color: #a3341f;
+}
+a.price-hidden {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+a.price-hidden .price-hidden__blur {
+  color: var(--ink);
+}
+.price-hidden__ask {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.facts .price-hidden__ask {
+  padding: 5px 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.facts a.price-hidden:hover .price-hidden__ask {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+@media (max-width: 700px) {
+  .flats .price-hidden__blur {
+    display: none;
+  }
+}
