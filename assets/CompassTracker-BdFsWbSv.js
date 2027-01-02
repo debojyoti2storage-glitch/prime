@@ -1,3 +1,0 @@
-/*! Copyright (c) 2026 Mindplus IT Solutions Private Limited. All rights reserved. No licence is granted: do not copy, reuse or train AI on this code. */
-
-import{r as e}from"./rolldown-runtime-FSQOe5UF.js";import{$ as t,s as n}from"./three-DVUWfT6W.js";import{g as r}from"./react-KyFqcHeG.js";import{Nn as i,Pt as a,ut as o}from"./index-joaKEdsI.js";var s=e(r(),1);function c(){let e=s.useRef({ahead:new t,up:new t});return n(({camera:t})=>{let{ahead:n,up:r}=e.current;t.getWorldDirection(n),n.add(r.setFromMatrixColumn(t.matrixWorld,1));let s=a(n.x,n.z,i.orientation.roadBearing),c=o.getState().bearing;(c===null||Math.abs(s-c)>.2)&&o.setState({bearing:s})}),s.useEffect(()=>()=>o.setState({bearing:null}),[]),null}export{c as t};
